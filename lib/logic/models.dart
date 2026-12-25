@@ -69,7 +69,7 @@ class Workout {
   final DateTime date;
   final String title;
 
-  /// program, quick, walk, single
+  /// program, own, quick, walk, single
   final String kind;
   final int seconds;
   final double kcal;
@@ -90,6 +90,44 @@ class Workout {
     j['s'],
     (j['c'] as num).toDouble(),
     [for (final i in j['i'] as List) DoneExercise.fromJson(i)],
+  );
+}
+
+/// Упражнение внутри своего комплекса.
+class RoutineItem {
+  String ex;
+  int sets, target, rest;
+  double kg;
+  RoutineItem(this.ex, this.sets, this.target, this.rest, [this.kg = 0]);
+  RoutineItem copy() => RoutineItem(ex, sets, target, rest, kg);
+  Map<String, dynamic> toJson() => {'id': ex, 's': sets, 't': target, 'r': rest, if (kg > 0) 'kg': kg};
+  factory RoutineItem.fromJson(Map<String, dynamic> j) =>
+      RoutineItem(j['id'], j['s'], j['t'], j['r'] ?? 45, (j['kg'] as num?)?.toDouble() ?? 0);
+}
+
+/// Комплекс, который собрал пользователь. days: 1 понедельник, 7 воскресенье.
+class Routine {
+  final String id;
+  String name;
+  Set<int> days;
+
+  /// Менять повторы и секунды по отзывам.
+  bool auto;
+  List<RoutineItem> items;
+  Routine(this.id, this.name, this.items, {Set<int>? days, this.auto = true}) : days = days ?? {};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'n': name,
+    'd': days.toList(),
+    'a': auto,
+    'i': [for (final i in items) i.toJson()],
+  };
+  factory Routine.fromJson(Map<String, dynamic> j) => Routine(
+    j['id'],
+    j['n'],
+    [for (final i in j['i'] as List) RoutineItem.fromJson(i)],
+    days: {...?(j['d'] as List?)?.cast<int>()},
+    auto: j['a'] ?? true,
   );
 }
 

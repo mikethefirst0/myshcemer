@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../anim/figure.dart';
+import '../palette.dart';
 import '../data/content.dart';
 import '../logic/models.dart';
 import '../logic/scoring.dart';
@@ -36,6 +36,7 @@ class ProgressScreen extends StatelessWidget {
                   value: s.weekProgramDone / s.profile.days,
                   size: 148,
                   stroke: 12,
+                  wavy: true,
                   color: Stage.band,
                   child: Column(
                     children: [
@@ -170,7 +171,7 @@ class _Calendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final byDay = <DateTime, Set<String>>{};
     for (final w in s.workouts) {
-      (byDay[Store.day(w.date)] ??= {}).add(w.kind);
+      (byDay[Store.day(w.date)] ??= {}).add(Store.counts(w) ? 'program' : w.kind);
     }
     final today = Store.day(DateTime.now()), mo = s.monday;
     Widget cell(DateTime d) {
@@ -214,7 +215,7 @@ class _Calendar extends StatelessWidget {
           Row(children: [for (var i = 0; i < 7; i++) cell(DateTime(mo.year, mo.month, mo.day - w * 7 + i))]),
         const SizedBox(height: 10),
         Text(
-          'Яркий цвет: тренировка программы. Приглушённый: прогулка, подборка или отдельное упражнение.',
+          'Яркий цвет: занятие программы или свой комплекс от 10 минут. Приглушённый: прогулка, подборка или отдельное упражнение.',
           style: context.tt.bodySmall,
         ),
       ],

@@ -1,12 +1,16 @@
 import 'dart:convert';
+import 'dart:ui' show PointMode;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../host.dart';
 import '../logic/models.dart';
 import '../logic/store.dart';
+import '../palette.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'onboarding.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -40,13 +44,42 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const H('Оформление'),
-            Pick(
-              options: const {'system': 'Как в системе', 'light': 'Светлая', 'dark': 'Тёмная'},
+            Group(
+              options: const {'system': 'Система', 'light': 'Светлая', 'dark': 'Тёмная'},
               value: s.theme,
               onChanged: (v) {
                 s.theme = v;
                 s.changed();
               },
+            ),
+            const SizedBox(height: 16),
+            _Palettes(s),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text('Чёрный фон', style: context.tt.titleSmall),
+              subtitle: Text('Для тёмной темы. На AMOLED экономит заряд', style: context.tt.bodySmall),
+              value: s.black,
+              onChanged: (v) {
+                tick();
+                s.black = v;
+                s.changed();
+              },
+            ),
+            const H('Название приложения'),
+            Pick(
+              options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
+              value: s.name,
+              onChanged: (v) async {
+                if (v == s.name) return;
+                s.name = v;
+                s.changed();
+                if (!await Host.setName(v) && context.mounted) toast(context, 'Подпись под иконкой сменить не удалось');
+              },
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Меняется и подпись под иконкой. Рабочий стол может переставить иконку на другое место.',
+              style: context.tt.bodySmall,
             ),
             const H('Данные'),
             AppCard(
@@ -60,7 +93,7 @@ class SettingsScreen extends StatelessWidget {
                     if (await confirm(
                       context,
                       'Удалить все данные?',
-                      'Тесты, тренировки и настройки исчезнут. Отменить нельзя.',
+                      'Тесты, тренировки, комплексы и профиль исчезнут. Отменить нельзя.',
                       'Удалить',
                     )) {
                       nav.popUntil((r) => r.isFirst);
@@ -111,7 +144,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             TextButton(
               onPressed: () =>
-                  showLicensePage(context: context, applicationName: 'Мышцемер', applicationVersion: '1.1.0'),
+                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.2.0'),
               child: const Text('Лицензии компонентов'),
             ),
           ],
@@ -157,11 +190,109 @@ class SettingsScreen extends StatelessWidget {
     if (!await confirm(context, 'Восстановить данные?', 'Текущие результаты будут заменены.', 'Заменить')) return;
     try {
       Store.I.importJson(text);
+      await Host.setName(Store.I.name);
       if (context.mounted) toast(context, 'Данные восстановлены');
     } catch (_) {
-      if (context.mounted) toast(context, 'Это не копия «Опоры». Данные не изменились.');
+      if (context.mounted) toast(context, 'Это не копия данных приложения. Ничего не изменилось.');
     }
   }
+}
+
+/// Палитры с живой миниатюрой сцены.
+class _Palettes extends StatelessWidget {
+  final Store s;
+  const _Palettes(this.s);
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    clipBehavior: Clip.none,
+    child: Row(
+      children: [
+        for (final p in [...palettes, if (s.wall != null) Pal.wallpaper(s.wall!)])
+          Padding(padding: const EdgeInsets.only(right: 10), child: _tile(context, p)),
+      ],
+    ),
+  );
+
+  Widget _tile(BuildContext context, Pal p) {
+    final on = Stage.pal.id == p.id;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: 'Палитра ${p.name}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          tick();
+          s.palette = p.id;
+          s.changed();
+        },
+        child: SizedBox(
+          width: 84,
+          child: Column(
+            children: [
+              SpringBuilder(
+                value: on ? 1 : 0,
+                builder: (_, v, _) => Container(
+                  height: 104,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20 + 6 * v),
+                    border: Border.all(
+                      width: 2.5,
+                      color: context.cs.onSurface.withValues(alpha: v.clamp(0, 1)),
+                    ),
+                  ),
+                  child: CustomPaint(size: Size.infinite, painter: _PalPainter(p, 15 + 6 * v)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(p.name, style: on ? context.tt.titleSmall : context.tt.labelMedium),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Маленькая фигура в выпаде: корпус, рабочая мышца, лента и опорный цвет темы.
+class _PalPainter extends CustomPainter {
+  final Pal p;
+  final double r;
+  _PalPainter(this.p, this.r);
+  @override
+  void paint(Canvas c, Size s) {
+    c.clipRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(r)));
+    c.drawPaint(Paint()..color = p.bg);
+    c.drawRect(Rect.fromLTWH(0, s.height * .8, s.width, s.height * .2), Paint()..color = p.seed);
+    c.drawRect(Rect.fromLTWH(0, s.height * .8, s.width * .38, s.height * .2), Paint()..color = p.accent);
+    final k = s.width / 74;
+    Offset o(double x, double y) => Offset(x * k, y * k);
+    void limb(List<Offset> l, Color col, double w) => c.drawPoints(
+      PointMode.polygon,
+      l,
+      Paint()
+        ..color = col
+        ..strokeWidth = w * k
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    limb([o(35, 46), o(22, 57), o(12, 70)], Stage.far, 6);
+    limb([o(36, 25), o(35, 45)], Stage.cream, 10);
+    c.drawCircle(o(38, 12), 6.5 * k, Paint()..color = Stage.cream);
+    limb([o(36, 46), o(52, 50)], p.muscle, 8);
+    limb([o(52, 50), o(51, 70)], Stage.cream, 6);
+    limb([o(37, 25), o(48, 32), o(58, 26)], Stage.cream, 5);
+    limb([o(58, 26), o(66, 14)], p.band, 3);
+  }
+
+  @override
+  bool shouldRepaint(_PalPainter o) => o.p.id != p.id || o.p.bg != p.bg || o.r != r;
 }
 
 class _Edit extends StatefulWidget {

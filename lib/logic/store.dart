@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/content.dart';
+import '../host.dart';
 import 'models.dart';
 import 'planner.dart';
+import 'routines.dart';
 import 'scoring.dart';
 
 class Store extends ChangeNotifier {
@@ -17,13 +20,18 @@ class Store extends ChangeNotifier {
   Profile profile = Profile();
   bool onboarded = false;
   bool saveFailed = false;
-  String theme = 'system';
+  String theme = 'system', palette = 'petrol', name = 'sys';
+  bool black = false;
+
+  /// Цвет обоев, живёт до перезапуска.
+  Color? wall;
   DateTime? start;
   List<TestResult> tests = [];
   List<Workout> workouts = [];
   Map<String, Progress> progress = {};
   Map<String, String> swaps = {};
   List<String> focus = [], pinned = [];
+  List<Routine> routines = [];
   SharedPreferences? _sp;
 
   Map<String, TestResult>? _latest;
@@ -44,6 +52,9 @@ class Store extends ChangeNotifier {
     'profile': profile.toJson(),
     'onboarded': onboarded,
     'theme': theme,
+    'palette': palette,
+    'black': black,
+    'name': name,
     'start': start?.toIso8601String(),
     'tests': [for (final t in tests) t.toJson()],
     'workouts': [for (final w in workouts) w.toJson()],
@@ -51,12 +62,16 @@ class Store extends ChangeNotifier {
     'swaps': swaps,
     'focus': focus,
     'pinned': pinned,
+    'routines': [for (final r in routines) r.toJson()],
   };
 
   void _read(Map<String, dynamic> j) {
     profile = Profile.fromJson(j['profile']);
     onboarded = j['onboarded'] ?? false;
     theme = j['theme'] ?? 'system';
+    palette = j['palette'] ?? 'petrol';
+    black = j['black'] ?? false;
+    name = j['name'] ?? 'sys';
     start = j['start'] == null ? null : DateTime.parse(j['start']);
     tests = [
       for (final t in j['tests'] as List)
@@ -70,6 +85,10 @@ class Store extends ChangeNotifier {
     swaps = (j['swaps'] as Map).cast<String, String>();
     focus = [...(j['focus'] as List).cast<String>().where(c.muscles.containsKey)];
     pinned = [...(j['pinned'] as List).cast<String>().where(c.exercises.containsKey)];
+    routines = [for (final r in j['routines'] as List? ?? const []) Routine.fromJson(r)];
+    for (final r in routines) {
+      r.items.removeWhere((i) => !c.exercises.containsKey(i.ex));
+    }
   }
 
   /// Полная замена данных из копии. Бросает исключение, если файл чужой.
@@ -96,6 +115,7 @@ class Store extends ChangeNotifier {
     swaps = {};
     focus = [];
     pinned = [];
+    routines = [];
     changed();
   }
 
@@ -147,8 +167,11 @@ class Store extends ChangeNotifier {
   }
 
   List<Workout> get thisWeek => workouts.where((w) => !w.date.isBefore(monday)).toList();
-  int get weekProgramDone => thisWeek.where((w) => w.kind == 'program').length;
-  bool get doneToday => workouts.any((w) => w.kind == 'program' && day(w.date) == day(DateTime.now()));
+  int get weekProgramDone => thisWeek.where(counts).length;
+
+  /// Идёт в недельную цель: занятие программы или свой комплекс от 10 минут.
+  static bool counts(Workout w) => w.kind == 'program' || w.kind == 'own' && w.seconds >= 600;
+  bool get doneToday => workouts.any((w) => counts(w) && day(w.date) == day(DateTime.now()));
 
   DateTime? get lastScreening {
     final q = c.tests.values.where((t) => t.quick).map((t) => t.id).toSet();
@@ -163,20 +186,56 @@ class Store extends ChangeNotifier {
     changed();
   }
 
-  List<String> addWorkout(Workout w) {
+  /// own: отзывы по строкам своего комплекса в том же порядке, что и w.items.
+  List<String> addWorkout(Workout w, {Routine? routine, List<RoutineItem?> own = const []}) {
     if (w.kind == 'program') start ??= day(w.date);
     workouts.add(w);
     final notes = <String>[];
     final pl = planner;
-    for (final i in w.items) {
+    for (final (n, i) in w.items.indexed) {
       final e = c.exercises[i.id];
       if (e == null) continue;
-      final n = applyFeedback(e, i.feedback, i.kg, progress, swaps, c, pl.allowed, w.date);
-      if (n != null) notes.add(n);
+      final src = n < own.length ? own[n] : null;
+      String? note;
+      if (routine != null && src != null) {
+        src.kg = i.kg;
+        if (i.feedback == 'pain') {
+          note = applyFeedback(e, 'pain', i.kg, progress, swaps, c, pl.allowed, w.date);
+        } else if (routine.auto) {
+          note = feedbackItem(e, src, i.feedback);
+        }
+      } else {
+        note = applyFeedback(e, i.feedback, i.kg, progress, swaps, c, pl.allowed, w.date);
+      }
+      if (note != null) notes.add(note);
     }
     changed();
     return notes;
   }
+
+  Routine addRoutine(String name, List<RoutineItem> items) {
+    var n = name, k = 2;
+    while (routines.any((r) => r.name == n)) {
+      n = '$name ${k++}';
+    }
+    final r = Routine('${DateTime.now().microsecondsSinceEpoch}', n, items);
+    routines.add(r);
+    changed();
+    return r;
+  }
+
+  void removeRoutine(Routine r) {
+    if (routines.remove(r)) changed();
+  }
+
+  bool routineDone(Routine r) =>
+      workouts.any((w) => w.title == r.name && w.items.isNotEmpty && day(w.date) == day(DateTime.now()));
+
+  /// Комплексы, назначенные на сегодняшний день недели и ещё не сделанные.
+  List<Routine> get dueToday => [
+    for (final r in routines)
+      if (r.items.isNotEmpty && r.days.contains(DateTime.now().weekday) && !routineDone(r)) r,
+  ];
 
   void deleteWorkout(Workout w) {
     workouts.remove(w);
@@ -199,7 +258,7 @@ class Store extends ChangeNotifier {
 
   /// Текстовый отчёт для врача или тренера.
   String report() {
-    final b = StringBuffer('Мышцемер: домашние тесты мышц\n')
+    final b = StringBuffer('${nameOf(name)}: домашние тесты мышц\n')
       ..writeln('${profile.male ? 'Мужчина' : 'Женщина'}, ${profile.age} лет, ${fmt(profile.weight)} кг')
       ..writeln('Это скрининг силы и выносливости, а не диагноз.\n');
     final l = latest.values.toList()..sort((a, b) => b.date.compareTo(a.date));

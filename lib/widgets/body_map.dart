@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
-import '../anim/figure.dart';
 import '../data/content.dart';
 import '../logic/scoring.dart';
+import '../palette.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'motion.dart';
 
 final _paths = <String, List<(String, Path)>>{};
 List<(String, Path)> _load(String side) => _paths.putIfAbsent(side, () {
@@ -83,14 +85,12 @@ class BodyMap extends StatelessWidget {
                           }
                           if (hit != null) onTap!(musclesAt(side, hit));
                         },
-                  child: CustomPaint(
-                    size: box.biggest,
-                    painter: _MapPainter(
-                      paths,
-                      {for (final (s, _) in paths) s: colorOf(musclesAt(side, s))},
-                      context.cs.surfaceContainerHighest,
-                      context.cs.surfaceContainerLowest,
-                    ),
+                  child: _Map(
+                    box.biggest,
+                    paths,
+                    {for (final (s, _) in paths) s: colorOf(musclesAt(side, s))},
+                    context.cs.surfaceContainerHighest,
+                    context.cs.surfaceContainerLowest,
                   ),
                 ),
               );
@@ -107,6 +107,59 @@ class BodyMap extends StatelessWidget {
 (double, Offset) _fit(Size s) {
   final k = (s.width / 724 < s.height / 1448) ? s.width / 724 : s.height / 1448;
   return (k, Offset((s.width - 724 * k) / 2, (s.height - 1448 * k) / 2));
+}
+
+class _Map extends StatefulWidget {
+  final Size size;
+  final List<(String, Path)> paths;
+  final Map<String, Color?> colors;
+  final Color base, line;
+  const _Map(this.size, this.paths, this.colors, this.base, this.line);
+  @override
+  State<_Map> createState() => _MapState();
+}
+
+class _MapState extends State<_Map> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  Map<String, Color?> _from = const {};
+  bool _first = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_first) {
+      _first = false;
+      calm(context) ? _c.value = 1 : _c.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_Map o) {
+    super.didUpdateWidget(o);
+    if (mapEquals(o.colors, widget.colors)) return;
+    _from = _mix(o.colors, o.base);
+    calm(context) ? _c.value = 1 : _c.forward(from: 0);
+  }
+
+  Map<String, Color?> _mix(Map<String, Color?> to, Color base) {
+    final t = effects.transform(_c.value);
+    return {for (final e in to.entries) e.key: Color.lerp(_from[e.key] ?? base, e.value ?? base, t)};
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, _) => CustomPaint(
+      size: widget.size,
+      painter: _MapPainter(widget.paths, _mix(widget.colors, widget.base), widget.base, widget.line),
+    ),
+  );
 }
 
 class _MapPainter extends CustomPainter {
@@ -133,7 +186,8 @@ class _MapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MapPainter old) => true;
+  bool shouldRepaint(_MapPainter old) =>
+      old.base != base || old.line != line || old.paths != paths || !mapEquals(old.colors, colors);
 }
 
 class Legend extends StatelessWidget {

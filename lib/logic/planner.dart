@@ -10,14 +10,20 @@ class PlanItem {
   int sets, target;
   final double kg;
   final String why;
-  PlanItem(this.ex, this.sets, this.target, this.why, [this.kg = 0]);
+  final int? ownRest;
 
-  int get rest => switch (ex.type) {
-    'mob' || 'ctl' => 15,
-    'iso' || 'bal' => 25,
-    'cardio' => 45,
-    _ => ex.level >= 3 ? 75 : 45,
-  };
+  /// Строка своего комплекса, из которой взято упражнение.
+  final RoutineItem? src;
+  PlanItem(this.ex, this.sets, this.target, this.why, [this.kg = 0, this.ownRest, this.src]);
+
+  int get rest =>
+      ownRest ??
+      switch (ex.type) {
+        'mob' || 'ctl' => 15,
+        'iso' || 'bal' => 25,
+        'cardio' => 45,
+        _ => ex.level >= 3 ? 75 : 45,
+      };
 
   /// Длительность одного подхода на одну сторону, с.
   int get work => ex.dose.sec
@@ -247,6 +253,9 @@ Phase phaseOf(int week) => week <= 2
     ? phases[1]
     : phases[2];
 
+/// Шаг изменения дозы: секунды или повторы.
+int doseStep(Exercise e) => e.dose.sec ? (e.dose.lo >= 120 ? 30 : 5) : (e.dose.hold > 0 ? 1 : 2);
+
 /// Правило двойной прогрессии. Возвращает сообщение, если что-то изменилось.
 String? applyFeedback(
   Exercise e,
@@ -260,7 +269,7 @@ String? applyFeedback(
 ) {
   final p = progress.putIfAbsent(e.id, () => Progress(e.dose.lo));
   p.kg = kg;
-  final step = e.dose.sec ? (e.dose.lo >= 120 ? 30 : 5) : (e.dose.hold > 0 ? 1 : 2);
+  final step = doseStep(e);
   switch (fb) {
     case 'easy':
       if (p.target < e.dose.hi) {

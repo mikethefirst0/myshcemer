@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../anim/figure.dart';
+import '../palette.dart';
 import '../data/content.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/body_map.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'exercise.dart';
 import 'today.dart';
 
@@ -22,7 +23,10 @@ enum _S { work, rest, rate, done }
 class Player extends StatefulWidget {
   final List<PlanItem> items;
   final String title, kind;
-  const Player({super.key, required this.items, required this.title, required this.kind});
+
+  /// Свой комплекс, дозы которого меняются по отзывам.
+  final Routine? routine;
+  const Player({super.key, required this.items, required this.title, required this.kind, this.routine});
   @override
   State<Player> createState() => _PlayerState();
 }
@@ -38,6 +42,7 @@ class _PlayerState extends State<Player> {
   int _secs = 0;
   final _started = DateTime.now();
   final _done = <DoneExercise>[];
+  final _own = <RoutineItem?>[];
   List<String> _notes = [];
   Workout? _saved;
 
@@ -93,6 +98,7 @@ class _PlayerState extends State<Player> {
   });
 
   void _finishSet() {
+    HapticFeedback.mediumImpact();
     _cancelTimer();
     setState(() {
       if (it.sides == 2 && _side == 0) {
@@ -103,6 +109,10 @@ class _PlayerState extends State<Player> {
       if (_set >= it.sets) {
         _s = _S.rate;
       } else {
+        if (it.rest <= 0) {
+          _set++;
+          return;
+        }
         _s = _S.rest;
         _count(it.rest, _afterRest);
       }
@@ -118,6 +128,8 @@ class _PlayerState extends State<Player> {
   }
 
   void _rate(String f) {
+    tick();
+    _own.add(it.src);
     _done.add(DoneExercise(it.ex.id, it.sets, it.target, f, _kg));
     _kcal += it.kcal(Store.I.profile.weight);
     _secs += it.seconds;
@@ -149,9 +161,9 @@ class _PlayerState extends State<Player> {
     final real = DateTime.now().difference(_started).inSeconds;
     final secs = math.max(30, math.min(real, (_secs * 1.6).round()));
     // Меньше половины программы не считаем полной тренировкой.
-    final kind = widget.kind == 'program' && _done.length * 2 < widget.items.length ? 'quick' : widget.kind;
+    final kind = (widget.kind == 'program' || widget.kind == 'own') && _done.length * 2 < widget.items.length ? 'quick' : widget.kind;
     final w = Workout(DateTime.now(), widget.title, kind, secs, _kcal, _done);
-    _notes = Store.I.addWorkout(w);
+    _notes = Store.I.addWorkout(w, routine: widget.routine, own: _own);
     setState(() {
       _saved = w;
       _s = _S.done;
@@ -188,12 +200,17 @@ class _PlayerState extends State<Player> {
               actions: [if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить'))],
               bottom: Segments(widget.items.length, _i),
             ),
-      body: switch (_s) {
-        _S.work => _work(),
-        _S.rest => _rest(),
-        _S.rate => _rateView(),
-        _S.done => _doneView(),
-      },
+      body: FadeThrough(
+        child: KeyedSubtree(
+          key: ValueKey('$_i ${_s.name}'),
+          child: switch (_s) {
+            _S.work => _work(),
+            _S.rest => _rest(),
+            _S.rate => _rateView(),
+            _S.done => _doneView(),
+          },
+        ),
+      ),
     ),
   );
 
@@ -285,7 +302,10 @@ class _PlayerState extends State<Player> {
                   if (timed)
                     Ring(
                       value: running ? _left / _total : 1,
-                      size: 96,
+                      size: 104,
+                      wavy: running,
+                      live: running,
+                      step: const Duration(seconds: 1),
                       color: _lead
                           ? statusColor(context, Status.below)
                           : running
@@ -356,6 +376,9 @@ class _PlayerState extends State<Player> {
                   value: _left / _total,
                   size: 232,
                   stroke: 12,
+                  wavy: true,
+                  live: true,
+                  step: const Duration(seconds: 1),
                   color: Stage.band,
                   child: Column(
                     children: [
@@ -375,7 +398,7 @@ class _PlayerState extends State<Player> {
                 AnimView(it.ex.anim, label: it.ex.name, height: 190, controls: false),
                 Text(it.ex.name, textAlign: TextAlign.center, style: context.tt.titleMedium),
                 const SizedBox(height: 2),
-                Text('Дальше подход ${_set + 1} из ${it.sets}', style: context.tt.bodySmall),
+                Text('Дальше подход ${math.min(_set + 1, it.sets)} из ${it.sets}', style: context.tt.bodySmall),
                 const SizedBox(height: 24),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
@@ -434,7 +457,7 @@ class _PlayerState extends State<Player> {
           ('easy', 'Легко', 'Мог бы сделать ещё 4 повтора и больше', Icons.keyboard_double_arrow_up, Status.strong),
           ('ok', 'Нормально', 'В запасе было 2–3 повтора', Icons.check_rounded, Status.ok),
           ('hard', 'Тяжело', 'Техника начала ломаться', Icons.fitness_center, Status.below),
-          ('pain', 'Было больно', 'Упражнение уйдёт из плана на 2 недели', Icons.bolt, Status.pain),
+          ('pain', 'Было больно', 'Упражнение встанет на паузу на 2 недели', Icons.bolt, Status.pain),
         ])
           AppCard(
             onTap: () => _rate(f),
@@ -492,13 +515,16 @@ class _PlayerState extends State<Player> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
+                  flex: 5,
                   child: Stat(
                     '${_done.length}',
                     plural(_done.length, 'упражнение', 'упражнения', 'упражнений').split(' ').last,
                   ),
                 ),
-                Expanded(child: Stat('${math.max(1, (w.seconds / 60).round())}', 'мин')),
-                Expanded(child: Stat(kcalRange(w.kcal).replaceAll(' ккал', ''), 'ккал')),
+                const SizedBox(width: 14),
+                Expanded(flex: 3, child: Stat('${math.max(1, (w.seconds / 60).round())}', 'мин')),
+                const SizedBox(width: 14),
+                Expanded(flex: 4, child: Stat(kcalRange(w.kcal).replaceAll(' ккал', ''), 'ккал')),
               ],
             ),
           ),

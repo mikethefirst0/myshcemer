@@ -1,0 +1,352 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:opora/data/content.dart';
+import 'package:opora/logic/models.dart';
+import 'package:opora/logic/routines.dart';
+import 'package:opora/logic/store.dart';
+import 'package:opora/main.dart';
+import 'package:opora/palette.dart';
+import 'package:opora/screens/exercise.dart';
+import 'package:opora/screens/player.dart';
+import 'package:opora/screens/routines.dart';
+import 'package:opora/screens/settings.dart';
+import 'package:opora/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> settle(WidgetTester t, [int n = 8]) async {
+  for (var i = 0; i < n; i++) {
+    await t.pump(const Duration(milliseconds: 120));
+  }
+}
+
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
+  return x > y ? x / y : y / x;
+}
+
+void main() {
+  late Content c;
+  setUpAll(() async {
+    c = Content.I = Content.parse(File('assets/data/content.json').readAsStringSync());
+    Future<void> font(String n, String p) async {
+      final b = File(p).readAsBytesSync();
+      await (FontLoader(n)..addFont(Future.value(ByteData.view(b.buffer)))).load();
+    }
+
+    await font('Golos', 'assets/fonts/Golos.ttf');
+    final root = File(Platform.resolvedExecutable).path.split('${Platform.pathSeparator}cache${Platform.pathSeparator}').first;
+    final icons = '$root/cache/artifacts/material_fonts/materialicons-regular.otf';
+    if (File(icons).existsSync()) await font('MaterialIcons', icons);
+  });
+
+  Store fresh() {
+    SharedPreferences.setMockInitialValues({});
+    return Store.I = Store(c)
+      ..saveFailed = false
+      ..profile = Profile(birthYear: DateTime.now().year - 30, level: 1)
+      ..onboarded = true;
+  }
+
+  group('логика', () {
+    test('черновик под каждую цель укладывается во время и не повторяется', () {
+      final s = fresh();
+      for (final g in goals) {
+        for (final m in [5, 10, 20, 30]) {
+          for (final seed in [0, 1, 2]) {
+            final l = s.planner.build(g, m, seed: seed);
+            expect(l, isNotEmpty, reason: '${g.id} $m');
+            expect(l.map((i) => i.ex.id).toSet().length, l.length, reason: '${g.id} $m');
+            expect(secondsOf(l), lessThanOrEqualTo(m * 60 + 75), reason: '${g.id} $m');
+            expect(l.every((i) => s.planner.allowed(i.ex, ctx: g.ctx)), isTrue);
+          }
+          if (m >= 20 && g.ctx == null) {
+            // ignore: avoid_print
+            print('${g.id} $m: ${(secondsOf(s.planner.build(g, m)) / 60).toStringAsFixed(1)}');
+          }
+        }
+      }
+    });
+
+    test('копия данных хранит комплексы, старая копия читается', () {
+      final s = fresh();
+      final r = s.addRoutine('Утро', s.planner.build(goals[1], 20).map(routineItem).toList())
+        ..days = {1, 4}
+        ..auto = false;
+      r.items.first.rest = 0;
+      s
+        ..palette = 'indigo'
+        ..black = true
+        ..name = 'myo';
+      final j = jsonEncode(s.toJson());
+      final n = fresh()..importJson(j);
+      expect(jsonEncode(n.toJson()), j);
+      final old = jsonDecode(j) as Map<String, dynamic>
+        ..remove('routines')
+        ..remove('palette')
+        ..remove('black')
+        ..remove('name');
+      n.importJson(jsonEncode(old));
+      expect(n.routines, isEmpty);
+      expect(n.palette, 'petrol');
+      final bad = jsonDecode(j) as Map<String, dynamic>;
+      (bad['routines'][0]['i'] as List).add({'id': 'нет такого', 's': 1, 't': 1, 'r': 1});
+      n.importJson(jsonEncode(bad));
+      expect(n.routines.single.items.length, r.items.length);
+    });
+
+    test('отзыв меняет дозу внутри комплекса, а программа не трогается', () {
+      final s = fresh();
+      final e = c.exercises.values.firstWhere((e) => e.type == 'str' && !e.dose.sec && e.dose.hold == 0);
+      final r = s.addRoutine('А', [RoutineItem(e.id, 3, e.dose.lo, 60), RoutineItem(e.id, 3, 50, 60)]);
+      Workout w(String f, [int sec = 700]) =>
+          Workout(DateTime.now(), 'А', 'own', sec, 50, [DoneExercise(e.id, 3, e.dose.lo, f)]);
+      s.addWorkout(w('easy'), routine: r, own: [r.items[0]]);
+      expect(r.items[0].target, e.dose.lo + 2);
+      expect(r.items[1].target, 50);
+      expect(s.progress, isEmpty);
+      expect(s.weekProgramDone, 1);
+      expect(s.doneToday, isTrue);
+      s.addWorkout(w('ok'), routine: r, own: [r.items[1]]);
+      expect(r.items[1].target, 50);
+      r.auto = false;
+      s.addWorkout(w('hard'), routine: r, own: [r.items[0]]);
+      expect(r.items[0].target, e.dose.lo + 2);
+      s.addWorkout(w('pain', 60), routine: r, own: [r.items[0]]);
+      expect(s.planner.stopped(e), isNotNull);
+      expect(s.weekProgramDone, 3);
+    });
+
+    test('подсказки чинят то, о чём говорят', () {
+      final s = fresh();
+      final str = c.exercises.values.where((e) => e.type == 'str' && s.planner.allowed(e)).take(12);
+      final r = s.addRoutine('Б', [for (final e in str) routineItem(s.planner.item(e, '', sets: 1))]);
+      for (final i in r.items) {
+        i.rest = 120;
+      }
+      for (var k = 0; k < 4; k++) {
+        for (final h in routineHints(s.planner, r)) {
+          h.fix?.call();
+        }
+      }
+      expect(routineHints(s.planner, r).where((h) => h.fix != null), isEmpty);
+    });
+
+    test('контраст текста во всех палитрах не ниже 4,5', () {
+      for (final p in [...palettes, for (final h in [0, 60, 120, 200, 300]) Pal.wallpaper(HSLColor.fromAHSL(1, h * 1.0, .6, .45).toColor())]) {
+        for (final black in [false, true]) {
+          Stage.apply(p, black: black);
+          for (final b in Brightness.values) {
+            final s = buildTheme(b).colorScheme;
+            for (final (n, x, y) in [
+              ('surface', s.onSurface, s.surface),
+              ('variant', s.onSurfaceVariant, s.surface),
+              ('variantHigh', s.onSurfaceVariant, s.surfaceContainerLowest),
+              ('primary', s.onPrimary, s.primary),
+              ('primaryOnCard', s.primary, s.surfaceContainerLowest),
+              ('primaryC', s.onPrimaryContainer, s.primaryContainer),
+              ('variantOnPrimaryC', s.onSurfaceVariant, s.primaryContainer),
+              ('secondaryC', s.onSecondaryContainer, s.secondaryContainer),
+              ('secondaryOnCard', s.secondary, s.surfaceContainerLowest),
+              ('stage', Stage.cream, Stage.bg),
+              ('stageSoft', Stage.soft, Stage.bg),
+              ('stageSoftPanel', Stage.soft, Stage.panelHi),
+            ]) {
+              expect(contrast(x, y), greaterThanOrEqualTo(4.5), reason: '${p.id} $b black=$black $n');
+            }
+            expect(contrast(Stage.muscle, Stage.bg), greaterThanOrEqualTo(3), reason: p.id);
+          }
+        }
+      }
+      Stage.apply(palettes.first);
+    });
+  });
+
+  void size(WidgetTester t, double w, double h, double text) {
+    t.view.physicalSize = Size(w, h);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+  }
+
+  final shots = Platform.environment['OPORA_SHOTS'];
+  final boundary = GlobalKey();
+  Future<void> shot(WidgetTester t, String name) async {
+    if (shots == null) return;
+    await t.runAsync(() async {
+      final b = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final d = await (await b.toImage(pixelRatio: 1.4)).toByteData(format: ui.ImageByteFormat.png);
+      File('$shots/$name.png').writeAsBytesSync(d!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> open(WidgetTester t, Widget w) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(RepaintBoundary(key: boundary, child: _Host(w)));
+    await settle(t);
+  }
+
+  for (final (w, h, k) in [(360.0, 740.0, 1.0), (360.0, 740.0, 1.4), (386.0, 835.0, 1.25), (1280.0, 800.0, 1.0)]) {
+    testWidgets('редактор и выбор: ${w.toInt()} × $k', (t) async {
+      size(t, w, h, k);
+      final s = fresh();
+      s
+        ..palette = k == 1.25 ? 'graphite' : 'petrol'
+        ..theme = k == 1.4 ? 'dark' : 'light';
+      final tag = '${w.toInt()}_$k';
+      await open(t, const CreateRoutineScreen());
+      await shot(t, 'create_$tag');
+      await t.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await settle(t);
+      await shot(t, 'create2_$tag');
+      await t.tap(find.text('Создать'));
+      await settle(t);
+      final r = s.routines.single;
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      await shot(t, 'edit_$tag');
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -460));
+      await settle(t);
+      await t.tap(find.byIcon(Icons.expand_more).hitTestable().first);
+      await settle(t);
+      await shot(t, 'edit2_$tag');
+      final before = r.items.map((i) => i.sets).toList();
+      await t.tap(find.bySemanticsLabel('Подходы: больше').hitTestable().first);
+      await settle(t);
+      expect(r.items.map((i) => i.sets).toList(), isNot(before));
+      final n = r.items.length;
+      await t.tap(find.byTooltip('Добавить упражнения').last);
+      await settle(t);
+      await t.tap(find.byIcon(Icons.add_circle_outline).hitTestable().first);
+      await settle(t);
+      await shot(t, 'pick_$tag');
+      await t.tap(find.text('Добавить 1'));
+      await settle(t);
+      expect(r.items.length, n + 1);
+      await t.tap(find.text('Начать'));
+      await settle(t);
+      expect(find.byType(Player), findsOneWidget);
+      await shot(t, 'play_$tag');
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('настройки, сегодня, лист: ${w.toInt()} × $k', (t) async {
+      size(t, w, h, k);
+      final s = fresh()
+        ..palette = k == 1.25 ? 'indigo' : 'petrol'
+        ..wall = const Color(0xFF8A5A2B)
+        ..theme = k == 1.4 ? 'dark' : 'light';
+      final tag = '${w.toInt()}_$k';
+      final r = s.addRoutine('Осанка и шея', s.planner.build(goals[2], 20).map(routineItem).toList());
+      r.days = {DateTime.now().weekday};
+      await open(t, const SettingsScreen());
+      await shot(t, 'set_$tag');
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(RepaintBoundary(key: boundary, child: const OporaApp()));
+      await settle(t);
+      await shot(t, 'today_$tag');
+      await t.scrollUntilVisible(
+        find.text('Осанка и шея'),
+        200,
+        scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+      );
+      await settle(t);
+      await t.drag(find.byType(CustomScrollView).first, const Offset(0, -260));
+      await settle(t);
+      await shot(t, 'today2_$tag');
+      await open(t, ExerciseScreen(r.items.first.ex));
+      await t.tap(find.text('Добавить'));
+      await settle(t);
+      await shot(t, 'sheet_$tag');
+      expect(find.text('Новый комплекс'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('комплекс проходится до конца, пустой черновик исчезает', (t) async {
+    size(t, 386, 835, 1.25);
+    final s = fresh()..palette = 'forest';
+    final e = c.exercises.values.firstWhere((e) => e.type == 'str' && !e.dose.sec && !e.dose.two && e.dose.hi >= 12 && e.dose.lo <= 10 && s.planner.allowed(e));
+    final r = s.addRoutine('Мини', [RoutineItem(e.id, 2, 10, 30), RoutineItem(e.id, 2, 10, 0)]);
+    await open(t, RoutineScreen(r));
+    await t.tap(find.text('Начать'));
+    await settle(t);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await shot(t, 'rest');
+    await t.tap(find.text('Продолжить'));
+    await settle(t);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await shot(t, 'rate');
+    await t.tap(find.text('Легко'));
+    await settle(t);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await t.tap(find.text('Тяжело'));
+    await settle(t, 12);
+    expect(find.text('Тренировка записана'), findsOneWidget);
+    await shot(t, 'done');
+    expect(s.workouts.single.kind, 'own');
+    expect(r.items.map((i) => i.target), [12, 8]);
+    await t.dragUntilVisible(find.text('Готово'), find.byType(Scrollable).first, const Offset(0, -200));
+    await settle(t);
+    await t.tap(find.text('Готово'));
+    await settle(t);
+    final empty = s.addRoutine('Пусто', []);
+    t.state<NavigatorState>(find.byType(Navigator)).push(MaterialPageRoute<void>(builder: (_) => RoutineScreen(empty)));
+    await settle(t);
+    await shot(t, 'empty');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(s.routines, [r]);
+  });
+
+  testWidgets('палитры на экране дня', (t) async {
+    size(t, 386, 835, 1.25);
+    for (final (p, dark, black) in [
+      for (final p in palettes) (p.id, false, false),
+      ('graphite', true, false),
+      ('indigo', true, true),
+      ('clay', true, false),
+      ('wall', false, false),
+    ]) {
+      final s = fresh()
+        ..palette = p
+        ..black = black
+        ..wall = const Color(0xFF8A5A2B)
+        ..theme = dark ? 'dark' : 'light';
+      s.addRoutine('Утренний', s.planner.build(goals[1], 10).map(routineItem).toList());
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(RepaintBoundary(key: boundary, child: const OporaApp()));
+      await settle(t);
+      await shot(t, 'pal_${p}_${dark ? 'd' : 'l'}${black ? 'b' : ''}');
+    }
+  }, skip: shots == null);
+}
+
+class _Host extends StatelessWidget {
+  final Widget home;
+  const _Host(this.home);
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.I,
+    builder: (_, _) {
+      Stage.apply(palOf(Store.I.palette, Store.I.wall), black: Store.I.black);
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: Store.I.theme == 'dark' ? ThemeMode.dark : ThemeMode.light,
+        home: home,
+      );
+    },
+  );
+}

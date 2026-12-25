@@ -1,14 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
-import '../anim/figure.dart';
+import '../palette.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'exercise.dart';
 import 'player.dart';
+import 'routines.dart';
 import 'settings.dart';
 import 'shell.dart';
 import 'test_run.dart';
@@ -73,7 +75,7 @@ class TodayScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'Сегодня силовая уже сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.',
+              'Тренировка на сегодня сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.',
               style: context.tt.bodyMedium,
             ),
           ),
@@ -90,7 +92,12 @@ class TodayScreen extends StatelessWidget {
             'С прошлой проверки прошло четыре недели. План перестроится по новым результатам.',
           ),
         if (s.lastScreening == null) _WeekStrip(s),
-        const H('Что внутри'),
+        const RoutinesSection(),
+        H(
+          'Что внутри',
+          action: items.isEmpty ? null : 'Сохранить себе',
+          onAction: () => saveAsRoutine(context, 'Неделя ${s.week}, моя версия', items),
+        ),
         Text(ph.about, style: context.tt.bodyMedium),
         const SizedBox(height: 12),
         AppCard(
@@ -230,7 +237,10 @@ class _HeroState extends State<_Hero> {
               child: PageView.builder(
                 controller: _pc,
                 itemCount: n,
-                onPageChanged: (i) => setState(() => _p = i),
+                onPageChanged: (i) {
+                  tick();
+                  setState(() => _p = i);
+                },
                 itemBuilder: (_, i) => GestureDetector(
                   onTap: () => go(context, ExerciseScreen(widget.items[i].ex.id)),
                   child: AnimView(
@@ -264,7 +274,7 @@ class _HeroState extends State<_Hero> {
                           height: 6,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           decoration: BoxDecoration(
-                            color: i == p ? Stage.cream : const Color(0xFF3A727D),
+                            color: i == p ? Stage.cream : Stage.line,
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
@@ -291,8 +301,9 @@ class _WeekStrip extends StatelessWidget {
     final mo = s.monday, today = Store.day(DateTime.now());
     final prog = {
       for (final w in s.thisWeek)
-        if (w.kind == 'program') Store.day(w.date),
+        if (Store.counts(w)) Store.day(w.date),
     };
+    final planned = {for (final r in s.routines) if (r.items.isNotEmpty) ...r.days};
     final any = {for (final w in s.thisWeek) Store.day(w.date)};
     return AppCard(
       child: Column(
@@ -303,7 +314,7 @@ class _WeekStrip extends StatelessWidget {
           Row(
             children: [
               for (var i = 0; i < 7; i++)
-                Expanded(child: _day(context, DateTime(mo.year, mo.month, mo.day + i), i, today, prog, any)),
+                Expanded(child: _day(context, DateTime(mo.year, mo.month, mo.day + i), i, today, prog, any, planned.contains(i + 1))),
             ],
           ),
         ],
@@ -311,7 +322,7 @@ class _WeekStrip extends StatelessWidget {
     );
   }
 
-  Widget _day(BuildContext c, DateTime d, int i, DateTime today, Set<DateTime> prog, Set<DateTime> any) {
+  Widget _day(BuildContext c, DateTime d, int i, DateTime today, Set<DateTime> prog, Set<DateTime> any, bool plan) {
     final p = prog.contains(d), a = any.contains(d);
     return Column(
       children: [
@@ -337,8 +348,18 @@ class _WeekStrip extends StatelessWidget {
             border: d == today ? Border.all(color: c.cs.secondary, width: 2) : null,
           ),
           child: p
-              ? Icon(Icons.check_rounded, size: 20, color: c.cs.onPrimary)
+              ? Pop(child: Icon(Icons.check_rounded, size: 20, color: c.cs.onPrimary))
               : FittedBox(child: Text('${d.day}', style: c.tt.labelMedium)),
+        ),
+        const SizedBox(height: 5),
+        // Точка: на этот день назначен свой комплекс.
+        Semantics(
+          label: plan ? 'есть комплекс' : null,
+          child: Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: plan ? c.cs.secondary : Colors.transparent),
+          ),
         ),
       ],
     );
@@ -466,6 +487,14 @@ class _QuickScreenState extends State<QuickScreen> {
     final items = Store.I.planner.quick(widget.ctx, _m, _seed);
     return StagePage(
       title: widget.name,
+      actions: [
+        IconButton(
+          tooltip: 'Сохранить как свой комплекс',
+          onPressed: items.isEmpty ? null : () => saveAsRoutine(context, widget.name, items),
+          icon: const Icon(Icons.playlist_add),
+        ),
+        const SizedBox(width: 6),
+      ],
       stage: items.isEmpty
           ? const SizedBox()
           : AnimView(
@@ -487,12 +516,13 @@ class _QuickScreenState extends State<QuickScreen> {
         Row(
           children: [
             Expanded(
-              child: Pick(
+              child: Group(
                 options: const {3: '3 мин', 5: '5 мин', 10: '10 мин'},
                 value: _m,
                 onChanged: (v) => setState(() => _m = v),
               ),
             ),
+            const SizedBox(width: 10),
             IconButton.outlined(
               tooltip: 'Другие упражнения',
               onPressed: () => setState(() => _seed++),

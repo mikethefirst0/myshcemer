@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../host.dart';
 import '../logic/store.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'catalog.dart';
 import 'knowledge.dart';
 import 'progress.dart';
@@ -18,10 +20,14 @@ class Shell extends StatefulWidget {
 class ShellState extends State<Shell> {
   int _i = 0;
   final _seen = {0};
-  void tab(int i) => setState(() {
-    _i = i;
-    _seen.add(i);
-  });
+  void tab(int i) {
+    if (i == _i) return;
+    tick();
+    setState(() {
+      _i = i;
+      _seen.add(i);
+    });
+  }
 
   static const _tabs = [
     (Icons.today_outlined, Icons.today, 'Сегодня'),
@@ -42,7 +48,10 @@ class ShellState extends State<Shell> {
           _seen.contains(i)
               ? TickerMode(
                   enabled: i == _i,
-                  child: ListenableBuilder(listenable: Store.I, builder: (_, _) => _page(i)),
+                  child: TabReveal(
+                    active: i == _i,
+                    child: ListenableBuilder(listenable: Store.I, builder: (_, _) => _page(i)),
+                  ),
                 )
               : const SizedBox(),
       ],
@@ -50,12 +59,21 @@ class ShellState extends State<Shell> {
     if (!wide) {
       return Scaffold(
         body: body,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _i,
-          onDestinationSelected: tab,
-          destinations: [
-            for (final (a, b, t) in _tabs) NavigationDestination(icon: Icon(a), selectedIcon: Icon(b), label: t),
-          ],
+        // Пять подписей не помещаются при крупном шрифте на узком экране.
+        bottomNavigationBar: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: MediaQuery.sizeOf(context).width < 380 ? 1.12 : 1.25,
+          child: NavigationBar(
+            selectedIndex: _i,
+            onDestinationSelected: tab,
+            destinations: [
+              for (final (a, b, t) in _tabs)
+                NavigationDestination(
+                  icon: Icon(a),
+                  selectedIcon: Pop(child: Icon(b)),
+                  label: t,
+                ),
+            ],
+          ),
         ),
       );
     }
@@ -70,13 +88,17 @@ class ShellState extends State<Shell> {
             labelType: MediaQuery.sizeOf(context).width >= 1200 ? null : NavigationRailLabelType.all,
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text('Мышцемер', style: context.tt.titleLarge?.copyWith(color: context.cs.primary)),
+              child: Text(nameOf(Store.I.name), style: context.tt.titleLarge?.copyWith(color: context.cs.primary)),
             ),
             selectedIndex: _i,
             onDestinationSelected: tab,
             destinations: [
               for (final (a, b, t) in _tabs)
-                NavigationRailDestination(icon: Icon(a), selectedIcon: Icon(b), label: Text(t)),
+                NavigationRailDestination(
+                  icon: Icon(a),
+                  selectedIcon: Pop(child: Icon(b)),
+                  label: Text(t),
+                ),
             ],
           ),
           const VerticalDivider(width: 1),

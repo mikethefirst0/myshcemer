@@ -2,18 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../palette.dart';
+
 /// Собственный движок анимации: шарнирная фигура, у которой заданы опорные
 /// точки (таз, кисти, стопы), а колени и локти вычисляются обратной кинематикой.
 /// Единицы — сантиметры, пол на y = 0, ось y направлена вверх.
-class Stage {
-  static const bg = Color(0xFF103C46);
-  static const cream = Color(0xFFF4F2ED);
-  static const far = Color(0xFFA6BABA);
-  static const cloth = Color(0xFFD3D6CB);
-  static const muscle = Color(0xFFFF7A3D);
-  static const prop = Color(0xFF7FA3AA);
-  static const band = Color(0xFF5FD0B2);
-}
 
 class FigureFrame {
   final int move, hold;
@@ -204,6 +197,7 @@ class FigurePainter extends CustomPainter {
   final FigureSpec spec;
   final int ms;
   final double pulse;
+  final Color _bg = Stage.bg, _mark = Stage.muscle;
   FigurePainter(this.spec, this.ms) : pulse = .72 + .28 * math.sin(ms / 1000 * math.pi * 1.4);
 
   final _fill = Paint()..isAntiAlias = true;
@@ -214,7 +208,7 @@ class FigurePainter extends CustomPainter {
     ..strokeJoin = StrokeJoin.round;
 
   @override
-  bool shouldRepaint(FigurePainter o) => o.ms != ms || o.spec != spec;
+  bool shouldRepaint(FigurePainter o) => o.ms != ms || o.spec != spec || o._bg != _bg || o._mark != _mark;
 
   @override
   void paint(Canvas c, Size size) {
@@ -589,13 +583,13 @@ class FigurePainter extends CustomPainter {
         _shape(
           c,
           Path()..addRRect(RRect.fromLTRBR(n('x'), -3.5, n('x') + n('w'), 0, const Radius.circular(1.6))),
-          const Color(0xFF33727B),
+          Stage.panelHi,
         );
       case 'mattop':
         _shape(
           c,
           Path()..addRRect(RRect.fromLTRBR(-34, n('y0', -6), 34, n('y1', 180), const Radius.circular(4))),
-          const Color(0xFF1F5661),
+          Stage.panel,
         );
       case 'box':
         _shape(

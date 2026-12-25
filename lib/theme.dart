@@ -1,19 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'anim/figure.dart';
+import 'palette.dart';
 import 'logic/scoring.dart';
 
-const _petrol = Color(0xFF0F5A66), _orange = Color(0xFFC94F1C);
-
-ThemeData buildTheme(Brightness b) {
-  final dark = b == Brightness.dark;
-  final s = ColorScheme.fromSeed(seedColor: _petrol, brightness: b).copyWith(
-    primary: dark ? const Color(0xFF7CCBD6) : _petrol,
+ColorScheme _petrol(bool dark) {
+  const p = Color(0xFF0F5A66), o = Color(0xFFC94F1C);
+  return ColorScheme.fromSeed(seedColor: p, brightness: dark ? Brightness.dark : Brightness.light).copyWith(
+    primary: dark ? const Color(0xFF7CCBD6) : p,
     onPrimary: dark ? const Color(0xFF05262C) : Colors.white,
     primaryContainer: dark ? const Color(0xFF17434B) : const Color(0xFFD5E8E9),
     onPrimaryContainer: dark ? const Color(0xFFD6F1F4) : const Color(0xFF0A3C45),
-    secondary: dark ? const Color(0xFFFF9A6B) : _orange,
+    secondary: dark ? const Color(0xFFFF9A6B) : o,
     onSecondary: dark ? const Color(0xFF331003) : Colors.white,
     secondaryContainer: dark ? const Color(0xFF4A2A1C) : const Color(0xFFF9E1D3),
     onSecondaryContainer: dark ? const Color(0xFFFFDCCB) : const Color(0xFF5C2208),
@@ -27,6 +25,61 @@ ThemeData buildTheme(Brightness b) {
     surfaceContainerHighest: dark ? const Color(0xFF2A434C) : const Color(0xFFD3DEE0),
     outlineVariant: dark ? const Color(0xFF2A424B) : const Color(0xFFCEDADC),
   );
+}
+
+/// Остальные палитры строятся по тонам HCT: контраст текста и фона задан самой системой.
+ColorScheme _fromPal(Pal p, bool dark) {
+  final b = dark ? Brightness.dark : Brightness.light;
+  final s = ColorScheme.fromSeed(
+    seedColor: p.seed,
+    brightness: b,
+    dynamicSchemeVariant: p.neutral ? DynamicSchemeVariant.neutral : DynamicSchemeVariant.tonalSpot,
+  );
+  final a = ColorScheme.fromSeed(
+    seedColor: p.accent,
+    brightness: b,
+    dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+  );
+  final card = dark ? s.surfaceContainer : s.surfaceContainerLowest;
+  Color wash(Color c, double t) => Color.alphaBlend(c.withValues(alpha: t), card);
+  // Нейтральная палитра держится на чёрном и белом, цвет остаётся акценту.
+  final main = p.neutral ? s.onSurface : s.primary;
+  return s.copyWith(
+    primary: main,
+    onPrimary: p.neutral ? (dark ? s.surfaceContainerLowest : Colors.white) : s.onPrimary,
+    primaryContainer: wash(main, dark ? .24 : .15),
+    onPrimaryContainer: s.onSurface,
+    secondary: a.primary,
+    onSecondary: a.onPrimary,
+    secondaryContainer: wash(a.primary, dark ? .22 : .14),
+    onSecondaryContainer: s.onSurface,
+    surface: dark ? s.surfaceContainerLowest : s.surfaceContainer,
+    surfaceContainerLowest: card,
+    surfaceContainerLow: card,
+    surfaceContainer: dark ? s.surfaceContainerLow : s.surfaceContainerLowest,
+    surfaceContainerHighest: dark ? s.surfaceBright : s.surfaceDim,
+  );
+}
+
+final _cache = <(Color, Color, Brightness, bool), ThemeData>{};
+
+/// Тема для текущей палитры сцены.
+ThemeData buildTheme(Brightness b) =>
+    _cache.putIfAbsent((Stage.pal.seed, Stage.pal.bg, b, Stage.black), () => _build(b));
+
+ThemeData _build(Brightness b) {
+  final dark = b == Brightness.dark;
+  var s = Stage.pal.id == 'petrol' ? _petrol(dark) : _fromPal(Stage.pal, dark);
+  if (dark && Stage.black) {
+    Color k(Color c, double t) => Color.lerp(c, Colors.black, t)!;
+    s = s.copyWith(
+      surface: Colors.black,
+      surfaceContainerLowest: k(s.surfaceContainerLowest, .35),
+      surfaceContainerLow: k(s.surfaceContainerLow, .35),
+      surfaceContainer: k(s.surfaceContainer, .5),
+      surfaceContainerHigh: k(s.surfaceContainerHigh, .25),
+    );
+  }
   final base = ThemeData(colorScheme: s, fontFamily: 'Golos', brightness: b, scaffoldBackgroundColor: s.surface);
   TextStyle? w(TextStyle? t, double size, FontWeight fw, [double h = 1.25]) =>
       t?.copyWith(fontSize: size, fontWeight: fw, height: h, letterSpacing: 0, color: s.onSurface);
@@ -50,19 +103,20 @@ ThemeData buildTheme(Brightness b) {
       titleTextStyle: w(t.titleLarge, 21, FontWeight.w700),
     ),
     filledButtonTheme: FilledButtonThemeData(
+      variant: StyleVariant.material3Expressive,
       style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 54),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        minimumSize: const Size(48, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         textStyle: const TextStyle(fontFamily: 'Golos', fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
+    iconButtonTheme: const IconButtonThemeData(variant: StyleVariant.material3Expressive),
     outlinedButtonTheme: OutlinedButtonThemeData(
+      variant: StyleVariant.material3Expressive,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         side: BorderSide(color: s.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontFamily: 'Golos', fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
@@ -108,7 +162,14 @@ ThemeData buildTheme(Brightness b) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: s.primary, linearTrackColor: s.surfaceContainerHigh),
     dividerTheme: DividerThemeData(color: s.outlineVariant, thickness: 1, space: 1),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: s.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
   );
 }
 
@@ -117,7 +178,7 @@ Color statusColor(BuildContext c, Status s) {
   return switch (s) {
     Status.none =>
       Theme.of(c).colorScheme.surface == Stage.bg
-          ? const Color(0xFF5E8A94)
+          ? Stage.line
           : d
           ? const Color(0xFF41666F)
           : const Color(0xFFBFCBCD),
@@ -129,17 +190,19 @@ Color statusColor(BuildContext c, Status s) {
   };
 }
 
+final _stages = <Color, ThemeData>{};
+
 /// Тёмная сцена с фигурой одинакова в обеих темах.
-final ThemeData stageTheme = () {
+ThemeData get stageTheme => _stages.putIfAbsent(Stage.bg, () {
   final b = buildTheme(Brightness.dark);
   final s = b.colorScheme.copyWith(
     surface: Stage.bg,
     surfaceContainerLowest: Stage.bg,
-    surfaceContainerHigh: const Color(0xFF1D515C),
-    surfaceContainerHighest: const Color(0xFF2C6470),
-    outlineVariant: const Color(0xFF3A727D),
+    surfaceContainerHigh: Stage.panel,
+    surfaceContainerHighest: Stage.panelHi,
+    outlineVariant: Stage.line,
     onSurface: Stage.cream,
-    onSurfaceVariant: const Color(0xFFB9D0D3),
+    onSurfaceVariant: Stage.soft,
     primary: Stage.cream,
     onPrimary: Stage.bg,
   );
@@ -147,10 +210,12 @@ final ThemeData stageTheme = () {
   return b.copyWith(
     colorScheme: s,
     scaffoldBackgroundColor: Stage.bg,
-    textTheme: t.copyWith(
-      bodySmall: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
-      headlineMedium: t.headlineMedium?.copyWith(color: Stage.cream),
-    ),
+    textTheme: t
+        .apply(bodyColor: Stage.cream, displayColor: Stage.cream)
+        .copyWith(
+          bodySmall: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
+          labelLarge: t.labelLarge,
+        ),
     appBarTheme: b.appBarTheme.copyWith(
       backgroundColor: Stage.bg,
       foregroundColor: Stage.cream,
@@ -159,16 +224,18 @@ final ThemeData stageTheme = () {
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Stage.cream)),
     outlinedButtonTheme: OutlinedButtonThemeData(
+      variant: StyleVariant.material3Expressive,
       style: b.outlinedButtonTheme.style!.copyWith(
         foregroundColor: const WidgetStatePropertyAll(Stage.cream),
-        side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFF5B8E98))),
+        side: WidgetStatePropertyAll(BorderSide(color: Color.lerp(Stage.bg, Stage.cream, .4)!)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
+      variant: StyleVariant.material3Expressive,
       style: b.filledButtonTheme.style!.copyWith(
         backgroundColor: const WidgetStatePropertyAll(Stage.cream),
-        foregroundColor: const WidgetStatePropertyAll(Stage.bg),
+        foregroundColor: WidgetStatePropertyAll(Stage.bg),
       ),
     ),
   );
-}();
+});

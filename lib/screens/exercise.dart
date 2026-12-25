@@ -9,6 +9,7 @@ import '../widgets/body_map.dart';
 import '../widgets/common.dart';
 import 'knowledge.dart';
 import 'player.dart';
+import 'routines.dart';
 import 'test_run.dart';
 
 class ExerciseScreen extends StatelessWidget {
@@ -124,9 +125,9 @@ class ExerciseScreen extends StatelessWidget {
           const SizedBox(width: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 54)),
-            onPressed: () => s.togglePin(id),
-            icon: Icon(pinned ? Icons.bookmark : Icons.bookmark_border),
-            label: Text(pinned ? 'В плане' : 'В план'),
+            onPressed: () => showAddSheet(context, e),
+            icon: Icon(pinned ? Icons.bookmark : Icons.add_rounded),
+            label: Text(pinned ? 'В плане' : 'Добавить'),
           ),
         ],
       ),

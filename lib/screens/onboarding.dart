@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
+import '../host.dart';
 import '../logic/models.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
@@ -37,7 +38,7 @@ class _OnboardingState extends State<Onboarding> {
   @override
   Widget build(BuildContext context) => StagePage(
     listKey: ValueKey(_step),
-    title: 'Мышцемер',
+    title: nameOf(Store.I.name),
     leading: _step == 0
         ? null
         : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Назад', onPressed: () => setState(() => _step--)),

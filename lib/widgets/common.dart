@@ -3,9 +3,10 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../anim/figure.dart';
 import '../logic/scoring.dart';
+import '../palette.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 Future<T?> go<T>(BuildContext c, Widget w) => Navigator.of(c).push<T>(MaterialPageRoute(builder: (_) => w));
 
@@ -70,22 +71,37 @@ class PageBody extends StatelessWidget {
   );
 }
 
-class AppCard extends StatelessWidget {
+class AppCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final Color? color;
   final EdgeInsets padding;
   const AppCard({super.key, required this.child, this.onTap, this.color, this.padding = const EdgeInsets.all(16)});
   @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+/// Под пальцем карточка сжимается, а углы скругляются сильнее.
+class _AppCardState extends State<AppCard> {
+  bool _down = false;
+  @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Material(
-      color: color ?? context.cs.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      clipBehavior: Clip.antiAlias,
+    child: SpringBuilder(
+      value: _down ? 1 : 0,
+      builder: (context, v, w) => Transform.scale(
+        scale: 1 - .025 * v,
+        child: Material(
+          color: widget.color ?? context.cs.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((22 + 10 * v).clamp(8, 40))),
+          clipBehavior: Clip.antiAlias,
+          child: w,
+        ),
+      ),
       child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
+        onTap: widget.onTap,
+        onHighlightChanged: (v) => setState(() => _down = v),
+        child: Padding(padding: widget.padding, child: widget.child),
       ),
     ),
   );
@@ -99,11 +115,11 @@ class H extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 12),
-    child: Row(
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
-          child: Semantics(header: true, child: Text(text, style: context.tt.titleLarge)),
-        ),
+        Semantics(header: true, child: Text(text, style: context.tt.titleLarge)),
         if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
       ],
     ),
@@ -253,7 +269,14 @@ class Pick<T> extends StatelessWidget {
     runSpacing: 4,
     children: [
       for (final e in options.entries)
-        ChoiceChip(label: Text(e.value), selected: e.key == value, onSelected: (_) => onChanged(e.key)),
+        ChoiceChip(
+          label: Text(e.value),
+          selected: e.key == value,
+          onSelected: (_) {
+            tick();
+            onChanged(e.key);
+          },
+        ),
     ],
   );
 }
@@ -273,6 +296,7 @@ class MultiPick<T> extends StatelessWidget {
           label: Text(e.value),
           selected: value.contains(e.key),
           onSelected: (_) {
+            tick();
             if (!value.remove(e.key)) value.add(e.key);
             onChanged();
           },
@@ -281,8 +305,69 @@ class MultiPick<T> extends StatelessWidget {
   );
 }
 
+/// Связанная группа кнопок: выбранная скругляется, соседние остаются прямее.
+class Group<T> extends StatelessWidget {
+  final Map<T, String> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+  const Group({super.key, required this.options, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, e) in options.entries.indexed) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Expanded(
+            child: Semantics(
+              selected: e.key == value,
+              button: true,
+              inMutuallyExclusiveGroup: true,
+              child: SpringBuilder(
+                value: e.key == value ? 1 : 0,
+                builder: (context, v, w) {
+                  final t = v.clamp(0.0, 1.0);
+                  final big = Radius.circular((10 + 15 * v).clamp(4, 28));
+                  final l = i == 0 ? const Radius.circular(25) : big;
+                  final r = i == options.length - 1 ? const Radius.circular(25) : big;
+                  return Material(
+                    color: Color.lerp(context.cs.surfaceContainerHigh, context.cs.primary, t),
+                    borderRadius: BorderRadius.horizontal(left: l, right: r),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        tick();
+                        onChanged(e.key);
+                      },
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 50),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            e.value,
+                            textAlign: TextAlign.center,
+                            style: context.tt.titleSmall?.copyWith(
+                              color: Color.lerp(context.cs.onSurface, context.cs.onPrimary, t),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
 /// Страница с тёмной сценой сверху: на ней фигура, карта тела или кольцо.
-class StagePage extends StatelessWidget {
+class StagePage extends StatefulWidget {
   final String title;
   final Widget stage;
   final List<Widget> children;
@@ -291,6 +376,9 @@ class StagePage extends StatelessWidget {
   final PreferredSizeWidget? bottom;
   final double max;
   final Key? listKey;
+
+  /// Продолжение страницы под children, например список с перетаскиванием.
+  final List<Widget> slivers;
   const StagePage({
     super.key,
     required this.title,
@@ -302,28 +390,68 @@ class StagePage extends StatelessWidget {
     this.bottom,
     this.max = 760,
     this.listKey,
+    this.slivers = const [],
   });
 
   @override
+  State<StagePage> createState() => _StagePageState();
+}
+
+class _StagePageState extends State<StagePage> {
+  var _born = DateTime.now();
+
+  @override
+  void didUpdateWidget(StagePage o) {
+    super.didUpdateWidget(o);
+    if (o.listKey != widget.listKey) _born = DateTime.now();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-    bottomNavigationBar: bottomBar,
+    bottomNavigationBar: widget.bottomBar,
     body: CustomScrollView(
-      key: listKey,
+      key: widget.listKey,
       slivers: [
         Theme(
           data: stageTheme,
-          child: SliverAppBar(pinned: true, title: Text(title), actions: actions, leading: leading, bottom: bottom),
+          child: SliverAppBar(
+            pinned: true,
+            title: FittedBox(fit: BoxFit.scaleDown, child: Text(widget.title)),
+            actions: widget.actions,
+            leading: widget.leading,
+            bottom: widget.bottom,
+          ),
         ),
-        SliverToBoxAdapter(child: StageTop(stage)),
+        SliverToBoxAdapter(child: StageTop(widget.stage)),
         SliverSafeArea(
           top: false,
+          bottom: widget.slivers.isEmpty,
           sliver: SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, widget.slivers.isEmpty ? 32 : 0),
             sliver: SliverList.list(
-              children: [for (final w in children) Narrow(max: max, child: w)],
+              children: [
+                for (final (i, w) in widget.children.indexed)
+                  if (i < 8)
+                    Enter(
+                      i,
+                      born: _born,
+                      child: Narrow(max: widget.max, child: w),
+                    )
+                  else
+                    Narrow(max: widget.max, child: w),
+              ],
             ),
           ),
         ),
+        for (final (i, s) in widget.slivers.indexed)
+          SliverSafeArea(
+            top: false,
+            bottom: i == widget.slivers.length - 1,
+            sliver: SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, i == widget.slivers.length - 1 ? 32 : 0),
+              sliver: s,
+            ),
+          ),
       ],
     ),
   );
@@ -343,11 +471,15 @@ class Narrow extends StatelessWidget {
   );
 }
 
-/// Кольцо таймера или выполнения.
-class Ring extends StatelessWidget {
+/// Кольцо таймера или выполнения. Волна показывает живой отсчёт, как индикаторы M3 Expressive.
+class Ring extends StatefulWidget {
   final double value, size, stroke;
   final Color? color, track;
   final Widget child;
+  final bool wavy, live;
+
+  /// Плавный ход между секундами таймера.
+  final Duration step;
   const Ring({
     super.key,
     required this.value,
@@ -356,21 +488,63 @@ class Ring extends StatelessWidget {
     this.stroke = 8,
     this.color,
     this.track,
+    this.wavy = false,
+    this.live = false,
+    this.step = const Duration(milliseconds: 700),
   });
   @override
+  State<Ring> createState() => _RingState();
+}
+
+class _RingState extends State<Ring> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(Ring o) {
+    super.didUpdateWidget(o);
+    _sync();
+  }
+
+  void _sync() {
+    final on = widget.live && widget.wavy && !calm(context);
+    if (on && !_c.isAnimating) _c.repeat();
+    if (!on && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
+    dimension: widget.size,
     child: TweenAnimationBuilder<double>(
-      tween: Tween(end: value.clamp(0, 1)),
-      duration: const Duration(milliseconds: 220),
-      builder: (_, v, w) => CustomPaint(
-        painter: _RingPainter(v, stroke, color ?? context.cs.secondary, track ?? context.cs.surfaceContainerHighest),
+      tween: Tween(begin: widget.live ? null : 0, end: widget.value.clamp(0, 1)),
+      duration: calm(context) ? Duration.zero : widget.step,
+      curve: widget.live ? Curves.linear : effects,
+      builder: (context, v, w) => CustomPaint(
+        painter: _RingPainter(
+          v,
+          widget.stroke,
+          widget.color ?? context.cs.secondary,
+          widget.track ?? context.cs.surfaceContainerHighest,
+          widget.wavy ? widget.stroke * .22 : 0,
+          _c,
+        ),
         child: w,
       ),
       child: Padding(
-        padding: EdgeInsets.all(stroke + 6),
+        padding: EdgeInsets.all(widget.stroke + 8),
         child: Center(
-          child: FittedBox(fit: BoxFit.scaleDown, child: child),
+          child: FittedBox(fit: BoxFit.scaleDown, child: widget.child),
         ),
       ),
     ),
@@ -378,22 +552,46 @@ class Ring extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  final double v, w;
+  final double v, w, wave;
   final Color c, t;
-  _RingPainter(this.v, this.w, this.c, this.t);
+  final Animation<double> phase;
+  _RingPainter(this.v, this.w, this.c, this.t, this.wave, this.phase) : super(repaint: phase);
   @override
   void paint(Canvas canvas, Size s) {
-    final r = (Offset.zero & s).deflate(w / 2);
+    final r = s.shortestSide / 2 - w / 2 - wave, o = s.center(Offset.zero);
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
+      ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r, 0, math.pi * 2, false, p..color = t);
-    if (v > 0) canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v, false, p..color = c);
+    const full = math.pi * 2;
+    // Между дугой и дорожкой оставляем зазор.
+    final gap = v <= 0 || v >= 1 ? 0.0 : (w * 1.7) / r;
+    final rest = full * (1 - v) - gap * 2;
+    if (v <= 0) {
+      canvas.drawCircle(o, r, p..color = t);
+    } else if (rest > 0) {
+      canvas.drawArc(Rect.fromCircle(center: o, radius: r), -math.pi / 2 + full * v + gap, rest, false, p..color = t);
+    }
+    if (v <= 0) return;
+    if (wave == 0) {
+      canvas.drawArc(Rect.fromCircle(center: o, radius: r), -math.pi / 2, full * v, false, p..color = c);
+      return;
+    }
+    final n = (full * r / (w * 3.6)).round(), steps = math.max(2, (260 * v).round());
+    // На концах полного круга волна должна сойтись, поэтому число гребней целое.
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final a = full * v * i / steps;
+      final q = r + wave * math.sin(n * a - phase.value * full * 3);
+      final x = o + Offset(math.cos(a - math.pi / 2), math.sin(a - math.pi / 2)) * q;
+      i == 0 ? path.moveTo(x.dx, x.dy) : path.lineTo(x.dx, x.dy);
+    }
+    canvas.drawPath(path, p..color = c);
   }
 
   @override
-  bool shouldRepaint(_RingPainter o) => o.v != v || o.c != c || o.t != t;
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.c != c || o.t != t || o.wave != wave;
 }
 
 /// Полоска из делений: пройденные, текущее, оставшиеся.
@@ -418,7 +616,7 @@ class Segments extends StatelessWidget implements PreferredSizeWidget {
                     ? Stage.cream
                     : i == done
                     ? Stage.muscle
-                    : const Color(0xFF2C6470),
+                    : Stage.panelHi,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -451,7 +649,7 @@ class StageTop extends StatelessWidget {
   const StageTop(this.child, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-    color: Stage.bg,
+    color: stageTheme.scaffoldBackgroundColor,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

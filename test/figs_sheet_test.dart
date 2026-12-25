@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opora/anim/figure.dart';
+import 'package:opora/palette.dart';
 
 /// Контактный лист всех фигур: OPORA_SHEET=путь flutter test test/figs_sheet_test.dart
 void main() {

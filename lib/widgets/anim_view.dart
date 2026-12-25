@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../anim/figure.dart';
 import '../data/content.dart';
+import '../palette.dart';
+import 'motion.dart';
 
 /// Большая анимация с паузой и замедлением.
 class AnimView extends StatefulWidget {
@@ -107,11 +109,14 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
   Widget _btn(String? t, IconData? i, String tip, VoidCallback f) => Tooltip(
     message: tip,
     child: Material(
-      color: const Color(0xD91D515C),
+      color: Stage.panel.withValues(alpha: .9),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: f,
+        onTap: () {
+          tick();
+          f();
+        },
         child: SizedBox(
           width: 44,
           height: 44,
@@ -135,6 +140,7 @@ class _Frame extends StatelessWidget {
   const _Frame(this.anim, this.ms);
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // перерисовка при смене палитры
     final id = anim.substring(2);
     if (anim.startsWith('f:')) {
       return RepaintBoundary(
@@ -171,6 +177,7 @@ class AnimThumb extends StatelessWidget {
   const AnimThumb(this.anim, {super.key, this.size = 76, this.width, this.radius = 16});
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // перерисовка при смене палитры
     final id = anim.substring(2);
     Widget w;
     if (anim.startsWith('f:')) {
