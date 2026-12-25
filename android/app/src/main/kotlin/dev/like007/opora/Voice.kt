@@ -15,14 +15,25 @@ object Voice : TextToSpeech.OnInitListener {
     private var tone: ToneGenerator? = null
     private val waiting = mutableListOf<(Boolean) -> Unit>()
 
-    /** Есть ли в телефоне русский голос. Ответ приходит после запуска синтезатора. */
-    fun check(c: Context, f: (Boolean) -> Unit) {
+    private var lang = "ru-RU"
+
+    private fun use(tag: String) {
+        if (tag == lang) return
+        lang = tag
+        val t = tts ?: return
+        if (ready != null) ready = t.setLanguage(Locale.forLanguageTag(tag)) >= TextToSpeech.LANG_AVAILABLE
+    }
+
+    /** Есть ли в телефоне голос нужного языка. Ответ приходит после запуска синтезатора. */
+    fun check(c: Context, tag: String, f: (Boolean) -> Unit) {
+        use(tag)
         ready?.let { return f(it) }
         waiting.add(f)
         start(c)
     }
 
-    fun say(c: Context, text: String) {
+    fun say(c: Context, text: String, tag: String) {
+        use(tag)
         when (ready) {
             true -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue")
             false -> {}
@@ -40,7 +51,7 @@ object Voice : TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         val t = tts ?: return
         val ok = status == TextToSpeech.SUCCESS &&
-            t.setLanguage(Locale.forLanguageTag("ru-RU")) >= TextToSpeech.LANG_AVAILABLE
+            t.setLanguage(Locale.forLanguageTag(lang)) >= TextToSpeech.LANG_AVAILABLE
         if (ok) {
             t.setAudioAttributes(
                 AudioAttributes.Builder()

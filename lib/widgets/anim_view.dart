@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../anim/figure.dart';
 import '../data/content.dart';
@@ -60,7 +61,7 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Анимация: ${widget.label}',
+    label: tr('Анимация: ${widget.label}'),
     image: true,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
@@ -107,7 +108,7 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
   );
 
   Widget _btn(String? t, IconData? i, String tip, VoidCallback f) => Tooltip(
-    message: tip,
+    message: tr(tip),
     child: Material(
       color: Stage.panel.withValues(alpha: .9),
       borderRadius: BorderRadius.circular(12),

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../logic/scoring.dart';

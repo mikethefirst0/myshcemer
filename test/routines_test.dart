@@ -414,7 +414,10 @@ void main() {
     Player.now = () => t.binding.clock.now();
     final calls = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('opora/host'), (c) async {
-      if (c.method == 'say' || c.method == 'beep') calls.add('${c.method} ${c.arguments}');
+      if (c.method == 'say') expect((c.arguments as List)[1], 'ru-RU');
+      if (c.method == 'say' || c.method == 'beep') {
+        calls.add('${c.method} ${c.method == 'say' ? (c.arguments as List)[0] : c.arguments}');
+      }
       return c.method == 'voice' ? true : null;
     });
     try {
@@ -530,7 +533,11 @@ void main() {
         await t.tap(find.text('Голосовые подсказки'));
         await settle(t);
         expect(s.voice, isTrue);
-        await t.drag(find.byType(Scrollable).first, const Offset(0, -160));
+        await t.dragUntilVisible(
+          find.textContaining('Перерыв каждые 60 мин'),
+          find.byType(Scrollable).first,
+          const Offset(0, -120),
+        );
         await settle(t);
         await shot(t, 'set_train_$tag');
         expect(find.textContaining('Перерыв каждые 60 мин'), findsOneWidget);

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../logic/store.dart';
@@ -25,7 +25,7 @@ class KnowledgeScreen extends StatelessWidget {
       title: const Text('Знания'),
       actions: [
         IconButton(
-          tooltip: 'Настройки',
+          tooltip: tr('Настройки'),
           onPressed: () => go(context, const SettingsScreen()),
           icon: const Icon(Icons.settings_outlined),
         ),
@@ -77,7 +77,7 @@ class KnowledgeScreen extends StatelessWidget {
               ])
                 ListTile(
                   title: Text(
-                    '$n (${Content.I.refs.values.where((r) => r.group == g).length})',
+                    '${tr(n)} (${Content.I.refs.values.where((r) => r.group == g).length})',
                     style: context.tt.titleSmall,
                   ),
                   subtitle: Text(s, style: context.tt.bodySmall),

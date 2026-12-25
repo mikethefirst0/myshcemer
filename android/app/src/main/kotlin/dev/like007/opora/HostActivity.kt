@@ -40,7 +40,23 @@ class HostActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "say" -> {
-                    Voice.say(this, call.arguments as String)
+                    val a = call.arguments as List<*>
+                    Voice.say(this, a[0] as String, a[1] as String)
+                    result.success(null)
+                }
+                "health" -> Health.status(applicationContext) { result.success(it) }
+                "healthAsk" -> if (healthAsked != null) result.success(false) else try {
+                    healthAsked = result
+                    Health.ask(this)
+                } catch (e: Exception) {
+                    healthAsked = null
+                    result.success(false)
+                }
+                "healthOpen" -> result.success(Health.open(this))
+                "healthWrite" -> Health.write(applicationContext, call.arguments as String) { result.success(it) }
+                "healthDelete" -> Health.delete(applicationContext, call.arguments as String) { result.success(it) }
+                "widget" -> {
+                    TodayWidget.save(applicationContext, call.arguments as String)
                     result.success(null)
                 }
                 "beep" -> {
@@ -51,7 +67,7 @@ class HostActivity : FlutterActivity() {
                     Voice.hush()
                     result.success(null)
                 }
-                "voice" -> Voice.check(this) { result.success(it) }
+                "voice" -> Voice.check(this, call.arguments as String) { result.success(it) }
                 "opened" -> result.success(
                     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else take(intent)
                 )
@@ -70,9 +86,25 @@ class HostActivity : FlutterActivity() {
 
     private var channel: MethodChannel? = null
     private var asked: MethodChannel.Result? = null
+    private var healthAsked: MethodChannel.Result? = null
 
-    /** Комплекс из уведомления. Читается один раз. */
-    private fun take(i: Intent): String? = i.getStringExtra("routine").also { i.removeExtra("routine") }
+    /** Комплекс из уведомления или виджета. Читается один раз. Из настроек здоровья приходит запрос на пояснение. */
+    private fun take(i: Intent): String? {
+        if (i.action == RATIONALE || i.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
+            i.action = null
+            return "@health"
+        }
+        return i.getStringExtra("routine").also { i.removeExtra("routine") }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        if (code == Health.REQUEST) {
+            healthAsked?.success(Health.granted(result, data))
+            healthAsked = null
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -84,6 +116,10 @@ class HostActivity : FlutterActivity() {
         if (code == 7) {
             asked?.success(granted.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             asked = null
+        }
+        if (code == Health.REQUEST) {
+            healthAsked?.success(granted.isNotEmpty() && granted.all { it == PackageManager.PERMISSION_GRANTED })
+            healthAsked = null
         }
     }
 
@@ -120,5 +156,6 @@ class HostActivity : FlutterActivity() {
 
     private companion object {
         const val MAIN = "MainActivity"
+        const val RATIONALE = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
     }
 }

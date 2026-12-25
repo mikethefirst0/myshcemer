@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../host.dart';
@@ -41,7 +41,11 @@ class _OnboardingState extends State<Onboarding> {
     title: nameOf(Store.I.name),
     leading: _step == 0
         ? null
-        : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Назад', onPressed: () => setState(() => _step--)),
+        : IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: tr('Назад'),
+            onPressed: () => setState(() => _step--),
+          ),
     bottom: Segments(3, _step),
     stage: _step == 0
         ? AnimView('f:bird_dog', label: 'Упражнение на четвереньках', height: context.wide ? 320 : 250, controls: false)
@@ -157,7 +161,7 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       IconButton.outlined(
-        tooltip: 'Меньше',
+        tooltip: tr('Меньше'),
         onPressed: value > min ? () => onChanged(value - 1) : null,
         icon: const Icon(Icons.remove),
       ),
@@ -165,7 +169,7 @@ class _Stepper extends StatelessWidget {
         child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
       ),
       IconButton.outlined(
-        tooltip: 'Больше',
+        tooltip: tr('Больше'),
         onPressed: value < max ? () => onChanged(value + 1) : null,
         icon: const Icon(Icons.add),
       ),

@@ -1,0 +1,204 @@
+#dnf
+Deep neck flexors
+Hold the neck steady and gently nod the head, keeping the chin from jutting forward.
+The chin pokes forward when you lift your head lying down; the neck tires quickly at a screen.
+#scm
+Sternocleidomastoid and scalenes
+Tilt and turn the head and assist with breathing in.
+Hard to hold the head up when lying on your side without support; a clear side-to-side difference.
+#neckext
+Neck extensors and suboccipitals
+Hold the head against gravity and tilt it back.
+The back of the neck tires quickly when you bend over a phone or a book.
+#uptrap
+Upper trapezius
+Lifts the shoulder blade and helps raise the arm above shoulder level.
+The shoulder drops under a bag; the arm is hard to hold overhead.
+#midtrap
+Middle trapezius
+Draws the shoulder blades towards the spine.
+The shoulder blades drift apart; arms held in a “T” position drop quickly.
+#lowtrap
+Lower trapezius
+Lowers the shoulder blade and rotates it as the arm rises.
+The shoulder hikes towards the ear when you raise your arm.
+#rhomb
+Rhomboids
+Pull the shoulder blade towards the spine and hold it against the ribs.
+The inner edge of the shoulder blade lifts away during rowing movements.
+#serratus
+Serratus anterior
+Holds the shoulder blade against the ribs and moves it forward.
+A “winging” shoulder blade when you push against a wall.
+#antdelt
+Deltoid, anterior part
+Raises the arm forward.
+Hard to hold the arm out in front of you.
+#middelt
+Deltoid, middle part
+Raises the arm out to the side.
+The arm shakes when held out to the side; the shoulder hikes towards the ear.
+#postdelt
+Deltoid, posterior part
+Moves the upper arm backward.
+The shoulders roll forward during rows.
+#supra
+Supraspinatus
+Starts the arm's sideways lift and centres the head of the humerus.
+The first degrees of raising the arm feel heavy.
+#infra
+Infraspinatus and teres minor
+Rotate the upper arm outward and stabilise the joint.
+The forearm “falls” inward when you hold external rotation.
+#subscap
+Subscapularis
+Rotates the upper arm inward and supports the joint at the front.
+Hard to lift the hand off the lower back.
+#lats
+Latissimus dorsi and teres major
+Pull the arm down and back.
+A weak pull towards the body; pull-ups are hard.
+#pec
+Pectoralis major
+Brings the arms together and pushes forward.
+Push-ups from the floor or a support are hard.
+#biceps
+Biceps brachii
+Bends the elbow and turns the palm up.
+The arm tires quickly carrying a bag with the elbow bent.
+#brachialis
+Brachialis and brachioradialis
+Bend the elbow in any hand position.
+Weak bending when the palm faces inward or down.
+#triceps
+Triceps
+Straightens the elbow.
+Hard to stand up pushing off with your arms.
+#supin
+Forearm supinators
+Turn the palm up.
+Driving in a screw with a screwdriver is hard.
+#pronat
+Forearm pronators
+Turn the palm down.
+Unscrewing things or tipping a heavy mug is hard.
+#wristext
+Wrist and finger extensors
+Lift the back of the hand and stabilise the grip.
+Pain or fatigue on the outside of the elbow when using a mouse.
+#wristflex
+Wrist and finger flexors
+Bend the wrist and produce grip strength.
+A weak grip; objects slip out of the hand.
+#handint
+Interossei and thumb muscles
+Spread and close the fingers and produce a precise pinch.
+Paper slips out of a pinch.
+#rectus
+Rectus abdominis
+Bends the trunk and holds the pelvis at the front.
+The lower back sags in a plank.
+#tva
+Transversus abdominis
+Tightens the abdominal wall and helps stabilise the trunk.
+The lower back lifts off the floor when the arms and legs move.
+#obliq
+Abdominal obliques
+Rotate the trunk and keep it from twisting.
+The pelvis drops in a side plank.
+#ql
+Quadratus lumborum
+Holds the pelvis and lower back when bending sideways.
+The trunk leans when you carry a bag in one hand.
+#erector
+Spinal erectors
+Straighten the trunk and hold it in a forward lean.
+The back tires with long standing and bending.
+#multif
+Multifidus
+Stabilises neighbouring vertebrae.
+The trunk sways when you lift an arm and a leg on all fours.
+#diaph
+Diaphragm
+The main muscle of breathing in; helps stabilise the trunk.
+The shoulders rise on the in-breath while the belly stays still.
+#pelvic
+Pelvic floor muscles
+Support the pelvic organs and help hold urine.
+Leaking when coughing or jumping: a reason to see a doctor.
+#gmax
+Gluteus maximus
+Extends the hip and drives the body up and forward.
+The hamstrings cramp in a bridge; the glute “does not work”.
+#gmed
+Gluteus medius
+Moves the thigh out to the side and keeps the pelvis level on one leg.
+The pelvis drops when walking; the knee drifts inward.
+#gmin
+Gluteus minimus
+Moves the thigh out to the side and rotates it inward.
+Weak internal rotation of the hip when seated.
+#tfl
+Tensor fasciae latae
+Helps flex the hip and move the thigh out to the side.
+Rarely weak on its own; more often overloaded when the glutes are weak.
+#iliopsoas
+Iliopsoas
+Lifts the thigh above 90 degrees.
+Hard to hold the knee raised when seated without leaning the trunk.
+#piri
+Piriformis and deep rotators
+Rotate the thigh outward and centre the joint.
+Weak hold in external rotation; the knee “falls” inward.
+#addu
+Adductors
+Bring the thighs together and stabilise the pelvis when running.
+A pulling feeling in the groin on a sharp change of direction.
+#quad
+Quadriceps femoris
+Straightens the knee.
+Getting up from a chair and going down stairs is hard.
+#vmo
+Vastus medialis
+Part of the quadriceps; takes part in the final straightening of the knee.
+At home it cannot be tested or “switched on” separately from the rest of the quadriceps.
+#rectfem
+Rectus femoris
+Straightens the knee and helps flex the hip.
+Hard to raise a straight leg.
+#hambf
+Biceps femoris
+Bends the knee and rotates the lower leg outward.
+The outer back of the thigh cramps or tires early.
+#hammed
+Semitendinosus and semimembranosus
+Bend the knee and rotate the lower leg inward.
+A single-leg bridge with a long lever is worse on one side.
+#gastroc
+Gastrocnemius
+Raises you onto the toes with a straight knee and gives the push-off.
+Few single-leg heel raises.
+#soleus
+Soleus
+Raises you onto the toes with a bent knee and holds the lower leg when running.
+The lower leg tires quickly with slow running and standing.
+#tibant
+Tibialis anterior
+Lifts the foot and cushions the heel strike.
+The foot slaps down; the toes catch on the floor.
+#tibpost
+Tibialis posterior
+Supports the long arch and turns the foot inward.
+When rising onto the toes the heel does not turn inward and the arch sags.
+#peron
+Peroneals
+Turn the foot outward and protect against rolling the ankle.
+The ankle often rolls outward.
+#footcore
+Intrinsic foot muscles
+Hold the arch and stabilise the foot.
+The arch sags on one leg; the toes claw at the floor.
+#toeflex
+Toe flexors
+Press the toes into the ground at push-off.
+Paper slips easily from under the big toe.

@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
+
 /// Варианты названия. Ключ совпадает с именем псевдонима в AndroidManifest.
 const appNames = {'sys': '', 'ru': 'Мышцемер', 'myo': 'MyoScout', 'muscle': 'MuscleScout', 'strong': 'StrongSpot'};
 
@@ -26,14 +28,24 @@ class Host {
   }
 
   /// Произносит подсказку, обрывая предыдущую.
-  static void say(String text) => _call<void>('say', text);
+  static void say(String text) => _call<void>('say', [tr(text), speechTag]);
 
   /// Сигнал таймера: короткий в отсчёте, длинный в конце.
   static void beep([bool long = false]) => _call<void>('beep', long);
   static void hush() => _call<void>('hush');
 
-  /// Есть ли в телефоне русский голос.
-  static Future<bool> voice() async => await _call<bool>('voice') ?? false;
+  /// Есть ли в телефоне голос для языка интерфейса.
+  static Future<bool> voice() async => await _call<bool>('voice', speechTag) ?? false;
+
+  /// Health Connect: none нет службы, update её нужно обновить, off нет разрешений, on можно писать.
+  static Future<String> health() async => await _call<String>('health') ?? 'none';
+  static Future<bool> healthAsk() async => await _call<bool>('healthAsk') ?? false;
+  static Future<bool> healthOpen() async => await _call<bool>('healthOpen') ?? false;
+  static Future<bool> healthWrite(String json) async => await _call<bool>('healthWrite', json) ?? false;
+  static Future<bool> healthDelete(String id) async => await _call<bool>('healthDelete', id) ?? false;
+
+  /// Тексты для виджета на рабочем столе.
+  static void widget(String json) => _call<void>('widget', json);
 
   static Future<bool> setName(String id) async {
     if (!android) return true;

@@ -14,7 +14,10 @@ import java.util.Calendar
 
 /** Срабатывание будильника, перезагрузка, обновление приложения, смена времени: везде пересчёт. */
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = Reminders.schedule(c)
+    override fun onReceive(c: Context, i: Intent) {
+        Reminders.schedule(c)
+        TodayWidget.refresh(c)
+    }
 }
 
 /**
@@ -91,10 +94,10 @@ object Reminders {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Напоминания о комплексах", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL, c.getString(R.string.channel_routines), NotificationManager.IMPORTANCE_DEFAULT)
             )
             nm.createNotificationChannel(
-                NotificationChannel(BREAKS, "Перерывы от сидения", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(BREAKS, c.getString(R.string.channel_breaks), NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
         for (n in 0 until list.length()) {

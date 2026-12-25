@@ -1,0 +1,429 @@
+#t_dnf
+Chin-tuck hold lying down
+Lie on your back with knees bent and feet on the floor.
+Nod slightly as if saying “yes”: the chin moves towards the throat.
+Keeping the nod, lift your head 2–3 cm off the floor.
+Hold until the chin starts to poke forward or the head drops.
+the chin pokes forward
+the head lifts too high
+holding your breath
+In the study men held 39 s on average and women 29 s. The spread is wide: 20 and 14 s.
+#t_scm
+Sideways head hold against the hand
+Sit upright and place your palm on the side of your head above the ear.
+Increase the pressure of the palm smoothly over 3 seconds.
+The head does not move; the neck resists the pressure for 5 seconds.
+Repeat on the other side.
+the shoulder hikes towards the ear
+the head turns
+jerking with the arm
+#t_neckext
+Resistance with the back of the head
+Sit upright and clasp your hands behind your head.
+Smoothly increase the forward pressure of your hands.
+Keep the head in place for 5 seconds without tipping it back.
+the chin lifts
+the lower back arches
+holding your breath
+#t_uptrap
+Shrugged shoulder hold
+Stand up and hold a bag or dumbbell of 5–10 kg in one hand.
+Lift the shoulder towards the ear without rotating.
+Hold for 10 seconds. Compare sides.
+the trunk leans
+the elbow bends
+the head tilts towards the shoulder
+#t_midtrap
+Prone “T” hold
+Lie face down with a folded towel under your forehead.
+Spread straight arms out to the sides, thumbs up.
+Squeeze the shoulder blades together and lift the arms 5–10 cm.
+Hold until the arms drop.
+the shoulders creep towards the ears
+the lower back arches
+the elbows bend
+#t_lowtrap
+Prone “Y” hold
+Lie face down with your arms stretched forward and out in a Y shape.
+Thumbs point up.
+Draw the shoulder blades down towards the lower back and lift the arms 5–10 cm.
+Hold until you lose height.
+the shoulders hike towards the ears
+the chest lifts off
+the arms bend
+#t_rhomb
+Prone shoulder blade squeeze
+Lie face down with your arms bent in a W shape.
+Squeeze the shoulder blades together and lift the forearms off the floor.
+Ask a helper to press gently on your elbows, or hold for 20 seconds.
+Rate how easy it is to hold.
+the neck tenses
+the movement comes from the lower back
+#t_serratus
+Shoulder blade check at the wall
+Stand facing a wall and lean on straight arms at shoulder height.
+Slowly let the chest sink between the shoulder blades.
+Push away with straight arms; the upper back rounds slightly.
+Film your back or ask someone to watch: the inner edge of the shoulder blade should not stick out.
+the elbows bend
+the pelvis moves
+the shoulders creep towards the ears
+A shoulder blade edge that sticks out strongly on one side, especially after an injury, should be shown to a doctor.
+#t_antdelt
+Arms held in front
+Stand and raise straight arms in front of you to shoulder height.
+Shoulders are down, lower back neutral.
+Hold without weight until the arms drop below the shoulders.
+the trunk leans back
+the shoulders rise
+#t_middelt
+Arms held out to the sides
+Stand and raise straight arms out to the sides to shoulder height.
+Palms face forward, shoulders are down.
+Hold without weight until you lose height.
+the shoulders creep towards the ears
+the elbows bend
+the trunk leans
+#t_postdelt
+Elbow push backward
+Stand with your back to a wall, elbows bent and held against your sides.
+Press one elbow back into the wall for 5 seconds.
+Build up the effort smoothly and compare sides.
+the trunk rotates
+the lower back arches
+#t_supra
+“Full can” arm raise
+Raise a straight arm to shoulder height about 30 degrees forward from the side, thumb up.
+With the other hand press gently down on the forearm for 5 seconds.
+Compare sides.
+the shoulder hikes towards the ear
+the trunk leans
+Marked weakness after an injury or being unable to raise the arm calls for an in-person examination.
+#t_infra
+External rotation into the wall
+Stand side-on to a wall with the elbow bent to 90 degrees and held against your side.
+Press the back of the hand into the wall for 5 seconds.
+Increase the pressure smoothly and compare sides.
+the elbow moves away from the side
+the trunk rotates
+the wrist bends
+#t_subscap
+Hand lift-off from the lower back
+Put your arm behind your back with the back of the hand resting on the lower back.
+Lift the hand 5–10 cm off the lower back.
+Hold for 5 seconds. Compare sides.
+If the arm does not go behind your back, press the palm into your belly and keep the elbow forward.
+the elbow straightens
+the trunk leans
+#t_lats
+Downward arm press
+Sit at a table with your forearm resting on the tabletop.
+Press the forearm down for 5 seconds, keeping the trunk still.
+Build up the effort and compare sides.
+the trunk leans onto the arm
+the shoulder hikes towards the ear
+#t_pec
+Push-ups to technique failure
+Men do push-ups with straight legs, women from the knees: that is how the norms were collected.
+The body is straight from head to the point of support.
+Lower until the chin touches the floor and straighten the arms fully.
+Count reps without pauses. Stop after two reps with poor technique.
+the pelvis sags
+incomplete range
+jerking
+The comparison uses the Canadian CSEP norms by age and sex.
+#t_biceps
+Upward press under the table
+Sit at a heavy table with your palm under the tabletop and the elbow bent to 90 degrees.
+Press upward for 5 seconds, building up the effort.
+Compare sides.
+the trunk leans back
+the shoulder rises
+#t_brachialis
+Elbow flexion with the palm facing in
+Bend the elbow to 90 degrees with the thumb pointing up.
+With the other hand press down on the forearm for 5 seconds.
+Compare sides.
+the hand rotates
+the shoulder moves forward
+#t_triceps
+Downward press on the table
+Sit at a table with the forearm on the tabletop and the elbow bent.
+Press the forearm down and forward, trying to straighten the elbow, for 5 seconds.
+Compare sides.
+body weight rests on the arm
+#t_supin
+Turning the palm up
+Bend the elbow to 90 degrees and hold it against your side.
+Grip the wrist with the other hand and resist turning the palm up.
+Hold the effort for 5 seconds.
+the elbow moves away from the body
+#t_pronat
+Turning the palm down
+Bend the elbow to 90 degrees and hold it against your side.
+Grip the wrist with the other hand and resist turning the palm down.
+Hold the effort for 5 seconds.
+the upper arm moves out to the side
+#t_wristext
+Wrist raise against resistance
+The forearm rests on a table palm down with the hand hanging off the edge.
+Lift the hand and press on the back of it with the other hand for 5 seconds.
+Compare sides.
+the forearm lifts off the table
+only the fingers work
+#t_wristflex
+Grip strength
+Squeeze a rolled towel or a ball as hard as you can for 5 seconds.
+Repeat with the other hand.
+If you have a hand dynamometer, write down the kilograms in a note: that is more accurate.
+the wrist bends
+holding your breath
+#t_handint
+Paper pinch
+Pinch a sheet of paper between the thumb and index finger, keeping the thumb straight.
+Pull the sheet with the other hand for 5 seconds.
+Fan the fingers apart and try to close them against resistance. Compare sides.
+the thumb bends at the last joint
+#t_rectus
+Trunk hold at 60°
+Sit with knees bent to 90 degrees and feet anchored.
+Lean the straight trunk back to about 60 degrees from the floor, arms crossed on the chest.
+Hold the angle until the position is first lost.
+the back rounds
+the trunk moves forward
+In healthy young people the average is about 144–149 s. It is lower with age.
+#t_tva
+Lower back control lying down
+Lie on your back with arms up and hips and knees bent to 90 degrees.
+The lower back stays close to the floor; breathing is free.
+Slowly lower the right arm and left leg, return, and switch sides.
+Do 5 reps per side and judge whether the lower back holds its position.
+the lower back lifts off
+holding your breath
+jerking
+#t_obliq
+Side plank
+Lie on your side with the elbow under the shoulder and legs straight.
+Lift the pelvis into a straight line.
+Hold until the pelvis drops.
+Rest for 2 minutes and repeat on the other side.
+the pelvis shifts back
+the shoulder sinks
+the trunk rotates
+In healthy young men the average is 94–97 s, in women 72–77 s.
+#t_ql
+Hip hike on a step
+Stand with one foot on the edge of a step and the other hanging free.
+Drop the pelvis on the free side, then pull it up above level.
+Both legs stay straight. Count clean reps.
+the standing knee bends
+the trunk sways
+#t_erector
+Prone trunk hold
+Lie face down with a pillow under the pelvis and legs held down.
+Lift the chest a few centimetres, eyes on the floor.
+Hold until you touch the floor.
+the head tips back
+the legs lift off
+pain in the lower back
+The lab version on a bench gives 113 ± 46 s on average. The home version is easier, so compare mainly with yourself.
+#t_multif
+Arm and leg on all fours
+Get on all fours and put a light object on your lower back.
+Extend the right leg back and the left arm forward.
+Hold until the object shifts or the pelvis rotates.
+Repeat on the other diagonal.
+the lower back arches
+the pelvis rotates
+the head lifts
+#t_diaph
+Breathing observation
+Lie down with one palm on the chest and the other on the belly.
+Breathe calmly for 1 minute.
+Note what moves first: the belly and lower ribs, or the shoulders and upper chest.
+deliberately pushing the belly out
+This is an observation, not a strength test. The strength of the breathing muscles is measured with instruments.
+#t_pelvic
+Sensing a pelvic floor lift
+Sit upright and breathe calmly.
+Gently draw up the muscles used to stop urine flow and hold in gas.
+Hold for 5 seconds and relax completely.
+the glutes and abs tense
+holding your breath
+Strength cannot be judged from outside. With leaking, pain or a feeling of heaviness in the pelvis you need a doctor.
+#t_gmax
+Single-leg bridge
+Lie on your back with one foot on the floor close to the pelvis and the other leg straight.
+Lift the pelvis into a straight line from shoulder to pelvis to knee.
+Lower the pelvis until it lightly touches the floor.
+Count full reps and note what tired first: the glute or the hamstrings.
+the pelvis rotates
+the lower back arches
+a cramp in the back of the thigh
+#t_gmed
+Side-lying leg raise
+Lie on your side with the bottom leg bent and the top leg straight and slightly behind the trunk.
+Raise the top leg 30 degrees with the heel slightly higher than the toes.
+Hold until you lose height or the pelvis rotates.
+the leg drifts forward
+the toes point at the ceiling
+the pelvis rolls back
+#t_gmin
+Seated hip internal rotation
+Sit with knees bent to 90 degrees.
+Move the foot outward without moving the knee.
+Press the shin inward with your hand for 5 seconds while holding the position.
+the knee shifts
+the pelvis lifts off the seat
+#t_iliopsoas
+Knee hold above 90°
+Sit on the edge of a chair with the trunk upright and arms crossed on the chest.
+Lift the knee so that the thigh comes 10–15 cm off the seat.
+Hold until it drops or the trunk leans.
+the trunk leans back
+the back rounds
+#t_piri
+Seated hip external rotation
+Sit with knees bent to 90 degrees.
+Move the foot inward, keeping the knee in place.
+Press the shin outward with your hand for 5 seconds while holding the position.
+the knee moves sideways
+the trunk leans
+#t_addu
+Knee squeeze on a fist
+Lie or sit with knees bent and a fist or ball between them.
+Squeeze for 5 seconds, building up the effort.
+Note the strength and any pain in the groin.
+holding your breath
+the pelvis lifts off the support
+Groin pain on squeezing matters more than strength: if it recurs, see a doctor.
+#t_addu2
+Short adductor side plank
+Lie on your side and rest the bent knee of the top leg on a chair.
+Lift the pelvis, supported on the forearm and the top knee.
+Hold without pain in the groin.
+the pelvis sags
+pain in the groin or knee
+#t_quad
+Single-leg chair stand
+Sit on a stable chair 43–45 cm high placed against a wall.
+Stretch one leg forward, arms in front of you.
+Stand up and slowly sit down on one leg.
+Count reps without the other foot touching the floor. If you cannot do any, record 0.
+the knee collapses inward
+dropping onto the chair
+pain in the knee
+#t_vmo
+Full knee straightening
+Sit on the floor with a rolled towel under the knee.
+Press the roll down with the knee and lift the heel slightly.
+Hold for 5 seconds and compare sides.
+only the glute tenses
+the knee does not straighten
+The test shows the work of the whole quadriceps. It does not measure the vastus medialis separately.
+#t_rectfem
+Straight leg raise
+Lie on your back with one knee bent.
+Straighten the other leg fully and raise it to the height of the bent knee.
+Lower until it lightly touches. Count reps with a straight knee.
+the knee bends
+the lower back arches
+#t_hambf
+Bridge with the heel on a chair
+Lie down and put the heel of one leg on a chair with the knee bent about 20 degrees.
+Hold the other leg vertical.
+Lift the pelvis into a straight line and touch the floor each time.
+Count full reps.
+the pelvis does not reach the line
+helping with the other leg
+a cramp
+In a study of footballers, those who got injured had done fewer reps. It is a weak predictor for any one person.
+#t_hammed
+Shin internal rotation
+Sit with the knee bent to 90 degrees and the heel on the floor.
+Pull the heel back while turning the toes slightly inward, resisting with your hand.
+Hold for 5 seconds, then repeat with the toes turned out and compare the sensations.
+the thigh moves
+the heel slides
+Separating the inner and outer parts at home is only approximate.
+#t_gastroc
+Single-leg heel raises
+Stand on one leg with your fingertips touching a wall.
+The knee is straight. Rise as high as you can at about 1 rep every 2 seconds.
+Stop when the height clearly drops, the knee bends or you need to lean on your hands.
+the knee bends
+the height decreases
+the trunk sways
+The median in 500 healthy adults: 25 reps on the right and 24 on the left. Fewer with age.
+#t_soleus
+Bent-knee heel raises
+Stand on one leg with the knee bent about 30 degrees and fingers on a wall.
+Rise onto the toes while keeping the knee angle.
+Count full reps.
+the knee straightens
+the height drops
+#t_tibant
+Toe raises at the wall
+Lean your back against a wall with the feet 25–30 cm in front.
+Lift the toes as high as you can, heels on the floor.
+Count until you lose height.
+the pelvis comes off the wall
+the knees bend
+If the foot does not lift at all or suddenly “slaps”, see a doctor urgently.
+#t_tibpost
+Heel turning in on a heel raise
+Stand barefoot with your back to a mirror or camera.
+Rise onto your toes first on both legs, then on one.
+Watch whether the heel turns slightly inward and the arch lifts.
+Compare sides.
+weight shifts to the little toe
+the knees bend
+If rising on one leg is painful or impossible and the arch has dropped, you need an orthopaedist.
+#t_peron
+Foot eversion against resistance
+Sit with the foot on the floor.
+Turn the outer edge of the foot up and out.
+Press inward with your hand for 5 seconds and compare sides.
+the knee moves
+the toes curl
+#t_footcore
+Short foot on one leg
+Stand barefoot on one leg next to a support.
+Draw the base of the big toe towards the heel without curling the toes.
+Hold the arch and your balance.
+the toes claw
+the big toe lifts off
+the arch drops
+#t_toeflex
+Paper hold with the big toe
+Sit with the foot on the floor and put a business card under the big toe.
+Press it down with the toe.
+Pull the card smoothly with your hand. Repeat under the other toes.
+the heel lifts
+the toe hooks
+#f_chair
+30-second chair stand
+A 43 cm chair against a wall, arms crossed on the chest.
+On the signal, stand up fully and sit down.
+Count full stands in 30 seconds.
+helping with the hands
+incomplete straightening
+dropping onto the chair
+At ages 19–35 the average is 33 ± 5.4. For ages 60 and over the CDC thresholds are used.
+#f_balance
+Single-leg stance
+Stand barefoot next to a wall with hands on hips.
+Lift one foot without touching the other leg.
+Hold with eyes open for up to 45 seconds.
+Stop if the hands or the foot have shifted. Take the best of three attempts.
+the legs touch
+the standing foot hops
+The best result at ages 18–39 is about 45 s, which is the protocol maximum.
+#f_ankle
+Knee to wall
+Place your foot in front of a wall and touch the wall with your knee without lifting the heel.
+Move the foot back while the touch is still possible.
+Measure the distance from the big toe to the wall.
+the heel lifts
+the knee drifts inward
+This is ankle mobility, not strength. The distance decreases with age; the thresholds in the app are approximate.

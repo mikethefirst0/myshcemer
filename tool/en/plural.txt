@@ -1,0 +1,14 @@
+упражнение|exercise|exercises
+подход|set|sets
+повтор|rep|reps
+занятие|session|sessions
+секунда|second|seconds
+секунду|second|seconds
+раз|rep|reps
+замер|reading|readings
+напоминание|reminder|reminders
+год|year|years
+тест сохранён|test saved|tests saved
+день|day|days
+группа|group|groups
+подхода|set|sets

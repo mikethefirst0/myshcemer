@@ -7,16 +7,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/content.dart';
 import '../host.dart';
+import '../l10n.dart';
 import 'models.dart';
+import 'pain.dart';
 import 'planner.dart';
 import 'routines.dart';
 import 'scoring.dart';
 
+export '../l10n.dart' show plural, ruDate, tr;
+
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
   static late Store I;
-  final Content c;
+  Content c;
   Store(this.c);
+
+  /// Сообщает о записанной или удалённой тренировке: так она попадает в Health Connect.
+  static void Function(Workout w, bool added)? onWorkout;
 
   Profile profile = Profile();
   bool onboarded = false;
@@ -40,7 +47,15 @@ class Store extends ChangeNotifier {
   Map<String, String> swaps = {};
   List<String> focus = [], pinned = [];
   List<Routine> routines = [];
+  List<PainNote> pains = [];
+
+  /// Записывать тренировки в Health Connect.
+  bool health = false;
+
+  /// Язык: sys, ru, en.
+  String langPref = 'sys';
   SharedPreferences? _sp;
+  Map<String, ZonePain>? _pain;
 
   Map<String, TestResult>? _latest;
   Map<String, MuscleState>? _state;
@@ -68,6 +83,9 @@ class Store extends ChangeNotifier {
     'chain': chain,
     'breaks': breaks.toJson(),
     'retest': retest,
+    'health': health,
+    'lang': langPref,
+    'pains': [for (final p in pains) p.toJson()],
     'start': start?.toIso8601String(),
     'tests': [for (final t in tests) t.toJson()],
     'workouts': [for (final w in workouts) w.toJson()],
@@ -90,6 +108,12 @@ class Store extends ChangeNotifier {
     chain = j['chain'] ?? true;
     breaks = Breaks.fromJson(j['breaks']);
     retest = j['retest'] ?? false;
+    health = j['health'] ?? false;
+    langPref = j['lang'] ?? 'sys';
+    pains = [
+      for (final p in j['pains'] as List? ?? const [])
+        if (painZones.contains(p['z'])) PainNote.fromJson(p),
+    ];
     start = j['start'] == null ? null : DateTime.parse(j['start']);
     tests = [
       for (final t in j['tests'] as List)
@@ -134,12 +158,26 @@ class Store extends ChangeNotifier {
     focus = [];
     pinned = [];
     routines = [];
+    pains = [];
     changed();
+  }
+
+  /// Включает язык из настроек и перечитывает содержимое на нём.
+  Future<void> useLang([String? pref]) async {
+    if (pref != null) langPref = pref;
+    final l = resolveLang(langPref);
+    if (l != lang) {
+      setLang(l);
+      await Content.load(l);
+      c = Content.I;
+    }
+    if (pref != null) changed();
   }
 
   void changed() {
     _latest = null;
     _state = null;
+    _pain = null;
     notifyListeners();
     _save();
   }
@@ -169,7 +207,34 @@ class Store extends ChangeNotifier {
   Map<String, MuscleState> get state =>
       _state ??= {for (final m in c.muscles.keys) m: muscleState(m, c, latest, profile)};
 
-  Planner get planner => Planner(c, profile, state, progress, swaps, focus, pinned);
+  Planner get planner => Planner(
+    c,
+    profile,
+    state,
+    progress,
+    swaps,
+    focus,
+    pinned,
+    pain: {for (final e in pain.entries) e.key: e.value.state},
+  );
+
+  /// Состояние зон по дневнику боли на сегодня.
+  Map<String, ZonePain> get pain => _pain ??= painNow(pains, DateTime.now());
+
+  /// Одна отметка на зону в день: новая заменяет прежнюю.
+  void setPain(String zone, int level, [DateTime? at]) {
+    final d = at ?? DateTime.now();
+    pains.removeWhere((p) => p.zone == zone && day(p.date) == day(d));
+    pains.add(PainNote(d, zone, level));
+    changed();
+  }
+
+  /// Все выполнения упражнения от старых к новым.
+  List<(DateTime, DoneExercise)> historyOf(String id) => [
+    for (final w in workouts)
+      for (final i in w.items)
+        if (i.id == id) (w.date, i),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
 
   int get week => start == null ? 1 : DateTime.now().difference(start!).inDays ~/ 7 + 1;
 
@@ -234,13 +299,15 @@ class Store extends ChangeNotifier {
       if (note != null) notes.add(note);
     }
     changed();
+    onWorkout?.call(w, true);
     return notes;
   }
 
   Routine addRoutine(String name, List<RoutineItem> items) {
-    var n = name, k = 2;
+    final base = tr(name);
+    var n = base, k = 2;
     while (routines.any((r) => r.name == n)) {
-      n = '$name ${k++}';
+      n = '$base ${k++}';
     }
     final r = Routine('${DateTime.now().microsecondsSinceEpoch}', n, items);
     routines.add(r);
@@ -274,8 +341,8 @@ class Store extends ChangeNotifier {
         for (final m in breaks.slots)
           {
             'id': '@desk',
-            'n': 'Пора встать',
-            's': 'Пройдитесь или сделайте три минуты упражнений у стола',
+            'n': tr('Пора встать'),
+            's': tr('Пройдитесь или сделайте три минуты упражнений у стола'),
             't': m,
             'd': breaks.days.toList()..sort(),
             'x': breaks.every,
@@ -284,8 +351,8 @@ class Store extends ChangeNotifier {
       if (retest && rd != null && rd.add(const Duration(hours: 10)).isAfter(t))
         {
           'id': '@test',
-          'n': 'Пора проверить мышцы',
-          's': 'С прошлой проверки прошло четыре недели. План перестроится по новым результатам',
+          'n': tr('Пора проверить мышцы'),
+          's': tr('С прошлой проверки прошло четыре недели. План перестроится по новым результатам'),
           't': 600,
           'd': const <int>[],
           'on': '${rd.year}-${rd.month}-${rd.day}',
@@ -295,9 +362,10 @@ class Store extends ChangeNotifier {
           {
             'id': r.id,
             'n': r.name,
-            's':
-                'По плану на сегодня: ${(secondsOf(p.plan(r)) / 60).round()} мин, '
-                '${plural(r.items.length, 'упражнение', 'упражнения', 'упражнений')}',
+            's': tr(
+              'По плану на сегодня: ${(secondsOf(p.plan(r)) / 60).round()} мин, '
+              '${plural(r.items.length, 'упражнение', 'упражнения', 'упражнений')}',
+            ),
             't': r.time,
             'd': r.days.toList()..sort(),
             if (routineDone(r)) 'done': '${t.year}-${t.month}-${t.day}',
@@ -306,8 +374,33 @@ class Store extends ChangeNotifier {
   }
 
   void deleteWorkout(Workout w) {
-    workouts.remove(w);
+    if (!workouts.remove(w)) return;
     changed();
+    onWorkout?.call(w, false);
+  }
+
+  /// Тексты для виджета на рабочем столе. В день без открытия приложения виджет покажет приглашение.
+  Map<String, String> get homeWidget {
+    final t = DateTime.now();
+    final items = onboarded ? todaySession : const <PlanItem>[];
+    final plan = items.isNotEmpty && !doneToday;
+    return {
+      'day': '${t.year}-${t.month}-${t.day}',
+      'title': tr(doneToday ? 'Сегодня сделано' : 'Тренировка дня'),
+      'text': tr(
+        !onboarded
+            ? 'Откройте, чтобы начать'
+            : doneToday
+            ? 'Мышцам нужен день отдыха, а ходьба подойдёт'
+            : items.isEmpty
+            ? 'Откройте, чтобы настроить план'
+            : '${(secondsOf(items) / 60).round()} мин, ${plural(items.length, 'упражнение', 'упражнения', 'упражнений')}',
+      ),
+      'sub': plan ? items.take(3).map((i) => i.ex.name).join(', ') : '',
+      'rest': tr('Перерыв 3 мин'),
+      'staleTitle': tr('Тренировка дня'),
+      'stale': tr('Откройте, чтобы увидеть план на сегодня'),
+    };
   }
 
   void togglePin(String id) {
@@ -326,43 +419,47 @@ class Store extends ChangeNotifier {
 
   /// Текстовый отчёт для врача или тренера.
   String report() {
-    final b = StringBuffer('${nameOf(name)}: домашние тесты мышц\n')
-      ..writeln('${profile.male ? 'Мужчина' : 'Женщина'}, ${profile.age} лет, ${fmt(profile.weight)} кг')
-      ..writeln('Это скрининг силы и выносливости, а не диагноз.\n');
+    final b = StringBuffer(tr('${nameOf(name)}: домашние тесты мышц\n'))
+      ..writeln(tr('${tr(profile.male ? 'Мужчина' : 'Женщина')}, ${profile.age} лет, ${fmt(profile.weight)} кг'))
+      ..writeln(tr('Это скрининг силы и выносливости, а не диагноз.\n'));
     final l = latest.values.toList()..sort((a, b) => b.date.compareTo(a.date));
     for (final r in l) {
       final t = c.tests[r.test]!;
-      String v(double? x) => x == null
-          ? 'нет'
-          : t.metric == 'scale'
-          ? '${x.round()} из 3'
-          : '${fmt(x)} ${t.unit}';
-      final res = t.sides == 2 ? 'лево ${v(r.l)}, право ${v(r.r)}' : v(r.l);
+      String v(double? x) => tr(
+        x == null
+            ? 'нет'
+            : t.metric == 'scale'
+            ? '${x.round()} из 3'
+            : '${fmt(x)} ${t.unit}',
+      );
+      final res = t.sides == 2 ? tr('лево ${v(r.l)}, право ${v(r.r)}') : v(r.l);
       b.writeln(
         '${ruDate(r.date)} ${t.name} (${c.mName(t.muscles.first).toLowerCase()}): $res'
-        '${r.pain ? ', БОЛЬ' : ''}${isAsymmetric(t, r) ? ', разница сторон' : ''}',
+        '${r.pain ? tr(', БОЛЬ') : ''}${isAsymmetric(t, r) ? tr(', разница сторон') : ''}',
       );
     }
     final painful = workouts.expand((w) => w.items.where((i) => i.feedback == 'pain').map((i) => (w.date, i.id)));
+    if (pains.any((p) => p.level > 0)) {
+      b.writeln(tr('\nДневник боли, 0–10:'));
+      for (final z in painZones) {
+        final l = pains.where((p) => p.zone == z).toList()..sort((a, b) => a.date.compareTo(b.date));
+        if (l.every((p) => p.level == 0)) continue;
+        final t = l.length > 12 ? l.sublist(l.length - 12) : l;
+        b.writeln('${tr(cautionNames[z]!)}: ${t.map((p) => '${ruDate(p.date)} — ${p.level}').join('; ')}');
+      }
+    }
     if (painful.isNotEmpty) {
-      b.writeln('\nБоль во время упражнений:');
+      b.writeln(tr('\nБоль во время упражнений:'));
       for (final (d, id) in painful.toList().reversed.take(20)) {
         b.writeln('${ruDate(d)} ${c.exercises[id]?.name ?? id}');
       }
     }
     b.writeln(
-      '\nТренировок всего: ${workouts.length}, за последние 28 дней: '
-      '${workouts.where((w) => DateTime.now().difference(w.date).inDays < 28).length}',
+      tr(
+        '\nТренировок всего: ${workouts.length}, за последние 28 дней: '
+        '${workouts.where((w) => DateTime.now().difference(w.date).inDays < 28).length}',
+      ),
     );
     return b.toString();
   }
-}
-
-const _mon = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-String ruDate(DateTime d) => '${d.day} ${_mon[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
-
-String plural(int n, String one, String few, String many) {
-  final a = n % 100, b = n % 10;
-  final w = a > 10 && a < 20 || b == 0 || b > 4 ? many : (b == 1 ? one : few);
-  return '$n $w';
 }

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../logic/store.dart';
@@ -76,12 +76,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         onChanged: (v) => setState(() => _q = v),
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
-                          hintText: 'Название или мышца',
+                          hintText: tr('Название или мышца'),
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: _q.isEmpty
                               ? null
                               : IconButton(
-                                  tooltip: 'Очистить',
+                                  tooltip: tr('Очистить'),
                                   onPressed: () => setState(() {
                                     _q = '';
                                     _tc.clear();
@@ -97,7 +97,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         isLabelVisible: _active > 0,
                         label: Text('$_active'),
                         child: IconButton.outlined(
-                          tooltip: 'Фильтры',
+                          tooltip: tr('Фильтры'),
                           padding: const EdgeInsets.all(13),
                           onPressed: _filters,
                           icon: const Icon(Icons.tune),

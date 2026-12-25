@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/content.dart';
 import 'models.dart';
+import 'pain.dart';
 import 'scoring.dart';
 
 /// Одно упражнение в плане с личной дозой.
@@ -14,6 +15,9 @@ class PlanItem {
 
   /// Строка своего комплекса, из которой взято упражнение.
   final RoutineItem? src;
+
+  /// Зона, из-за боли в которой доза уменьшена.
+  String? eased;
   PlanItem(this.ex, this.sets, this.target, this.why, [this.kg = 0, this.ownRest, this.src]);
 
   int get rest =>
@@ -83,8 +87,33 @@ class Planner {
   final Map<String, String> swaps;
   final List<String> focus, pinned;
   final DateTime now;
-  Planner(this.c, this.p, this.state, this.progress, this.swaps, this.focus, this.pinned, {DateTime? now})
-    : now = now ?? DateTime.now();
+
+  /// Состояние зон по дневнику боли.
+  final Map<String, PainState> pain;
+  Planner(
+    this.c,
+    this.p,
+    this.state,
+    this.progress,
+    this.swaps,
+    this.focus,
+    this.pinned, {
+    DateTime? now,
+    this.pain = const {},
+  }) : now = now ?? DateTime.now();
+
+  /// Зона с болью 3–5, которую нагружает упражнение.
+  String? easedBy(Exercise e) => e.caut.where((z) => pain[z] == PainState.reduce).firstOrNull;
+
+  /// Упражнение подходит по инвентарю, ограничениям и боли. Место занятий не учитывается.
+  bool fits(Exercise e) {
+    if (e.eq != 'none' && !p.equipment.contains(e.eq)) return false;
+    if (e.caut.any(p.cautions.contains)) return false;
+    if (e.caut.any((z) => pain[z] == PainState.stop)) return false;
+    if (e.primary.any((m) => state[m]?.pain ?? false)) return false;
+    final b = progress[e.id]?.blocked;
+    return b == null || !b.isAfter(now);
+  }
 
   /// Слабые мышцы от самых отстающих, затем выбранные в методике.
   List<String> get weak {
@@ -94,11 +123,7 @@ class Planner {
   }
 
   bool allowed(Exercise e, {String? ctx}) {
-    if (e.eq != 'none' && !p.equipment.contains(e.eq)) return false;
-    if (e.caut.any(p.cautions.contains)) return false;
-    if (e.primary.any((m) => state[m]?.pain ?? false)) return false;
-    final b = progress[e.id]?.blocked;
-    if (b != null && b.isAfter(now)) return false;
+    if (!fits(e)) return false;
     return e.ctx.contains(ctx ?? 'home') || ctx == null && e.ctx.contains('gym');
   }
 
@@ -126,6 +151,8 @@ class Planner {
       final ms = state[muscles.first]?.score ?? 50;
       final cap = ms < 35 ? math.min(maxLevel, 2) : maxLevel;
       if (e.level > cap) continue;
+      // При боли 3–5 берём только простые варианты.
+      if (e.level > 1 && easedBy(e) != null) continue;
       var s = i >= 0 ? 10.0 - i : 3.0;
       if (i >= 0 && e.primary.first == muscles[i]) s += 2;
       if (phase == 1) s += const {'ctl': 2.0, 'iso': 2.0, 'bal': .5}[e.type] ?? 0;
@@ -150,7 +177,25 @@ class Planner {
   PlanItem item(Exercise e, String why, {int? sets, int phase = 2}) {
     final pr = progress[e.id];
     final n = sets ?? (phase == 1 ? math.min(2, e.dose.sets) : e.dose.sets);
-    return PlanItem(e, n, pr?.target ?? e.dose.lo, why, pr?.kg ?? 0);
+    final z = easedBy(e);
+    if (z == null) return PlanItem(e, n, pr?.target ?? e.dose.lo, why, pr?.kg ?? 0);
+    // Боль 3–5: на подход меньше и не выше начальной дозы.
+    return PlanItem(e, math.max(1, n - 1), math.min(pr?.target ?? e.dose.lo, e.dose.lo), why, pr?.kg ?? 0)..eased = z;
+  }
+
+  /// Готовый набор до или после пробежки: порядок задан, лишнее по времени отбрасывается.
+  List<PlanItem> runSet(String kind, int minutes) {
+    final out = <PlanItem>[];
+    var time = 0;
+    for (final id in runSets[kind]!) {
+      final e = c.exercises[id];
+      if (e == null || !fits(e)) continue;
+      final it = item(e, c.mName(e.primary.first), sets: minutes >= 10 ? math.min(2, e.dose.sets) : 1);
+      if (out.isNotEmpty && time + it.seconds > minutes * 60 + 45) continue;
+      out.add(it);
+      time += it.seconds;
+    }
+    return out;
   }
 
   /// Тренировка программы. week начинается с 1, index: номер занятия.
@@ -217,6 +262,7 @@ class Planner {
 
   /// Короткая подборка под ситуацию: стол, транспорт, прогулка.
   List<PlanItem> quick(String ctx, int minutes, int seed, {int sets = 1}) {
+    if (runSets.containsKey(ctx)) return runSet(ctx, minutes);
     final used = <String>{};
     final out = <PlanItem>[];
     var time = 0;
@@ -246,6 +292,21 @@ class Planner {
     return out;
   }
 }
+
+/// Наборы для бегуна. До пробежки только движения, без долгих растяжек:
+/// растяжка не снижала ни риск травм, ни боль в мышцах после нагрузки.
+const runSets = {
+  'prerun': ['march', 'hinge', 'squat', 'hip_ext_stand', 'single_stance', 'calf_raise', 'knee_wall', 'toe_walk'],
+  'postrun': [
+    'short_foot',
+    'toe_lift',
+    'soleus_seat',
+    'calf_stretch',
+    'hipflex_stretch',
+    'piri_stretch',
+    'ham_stretch',
+  ],
+};
 
 Phase phaseOf(int week) => week <= 2
     ? phases[0]

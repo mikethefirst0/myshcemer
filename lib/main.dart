@@ -1,14 +1,19 @@
 import 'dart:convert';
 
 import 'package:flutter_web_plugins/url_strategy.dart';
-import 'package:material_ui/material_ui.dart';
+
+import 'ui.dart';
 
 import 'data/content.dart';
 import 'host.dart';
+import 'l10n.dart';
+import 'logic/health.dart';
+import 'logic/models.dart';
 import 'logic/store.dart';
 import 'palette.dart';
 import 'screens/onboarding.dart';
 import 'screens/routines.dart';
+import 'screens/settings.dart';
 import 'screens/shell.dart';
 import 'screens/today.dart';
 import 'theme.dart';
@@ -20,11 +25,39 @@ Future<void> main() async {
   await Content.load();
   Store.I = Store(Content.I);
   await Store.I.load();
+  await Store.I.useLang();
   Store.I.wall = await Host.accent();
   runApp(const OporaApp());
-  _remind();
-  Store.I.addListener(_remind);
+  _sync();
+  Store.I.addListener(_sync);
+  Store.onWorkout = _health;
+  // За ночь план дня меняется: виджет и напоминания обновляются при возврате в приложение.
+  _life = AppLifecycleListener(onResume: _sync);
   await Host.onOpen(_open);
+  // Разрешение могли отозвать в настройках Health Connect.
+  if (Store.I.health && await Host.health() != 'on') {
+    Store.I.health = false;
+    Store.I.changed();
+  }
+}
+
+// ignore: unused_element
+AppLifecycleListener? _life;
+
+void _health(Workout w, bool added) {
+  if (!Store.I.health) return;
+  if (added) {
+    Host.healthWrite(jsonEncode(healthRecord(w, Store.I.profile.weight)));
+  } else {
+    Host.healthDelete(healthId(w));
+  }
+}
+
+String? _shown;
+void _sync() {
+  _remind();
+  final j = jsonEncode(Store.I.homeWidget);
+  if (j != _shown) Host.widget(_shown = j);
 }
 
 final _nav = GlobalKey<NavigatorState>();
@@ -40,6 +73,8 @@ void _open(String id) {
   // Перерыв от сидения ведёт в короткую подборку, проверка мышц остаётся на экране дня.
   final Widget? page = id == '@desk'
       ? const QuickScreen('desk', 'За рабочим столом', 3)
+      : id == '@health'
+      ? const HealthInfoScreen()
       : r == null
       ? null
       : RoutineScreen(r);
@@ -58,6 +93,8 @@ class OporaApp extends StatelessWidget {
   Widget _app(Store s) {
     Stage.apply(palOf(s.palette, s.wall), black: s.black);
     return MaterialApp(
+      // Смена языка пересобирает все экраны: в них уже лежат тексты на прежнем языке.
+      key: ValueKey(lang),
       navigatorKey: _nav,
       title: nameOf(s.name),
       debugShowCheckedModeBanner: false,

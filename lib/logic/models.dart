@@ -76,6 +76,18 @@ class TestResult {
   );
 }
 
+/// Отметка боли в зоне, 0–10. На зону одна запись в день.
+class PainNote {
+  final DateTime date;
+  final String zone;
+  final int level;
+  PainNote(this.date, this.zone, this.level);
+  Map<String, dynamic> toJson() => {'d': date.toIso8601String(), 'z': zone, 'l': level};
+  factory PainNote.fromJson(Map<String, dynamic> j) => PainNote(DateTime.parse(j['d']), j['z'], j['l']);
+}
+
+const feedbackNames = {'easy': 'легко', 'ok': 'нормально', 'hard': 'тяжело', 'pain': 'было больно'};
+
 /// Отзыв: easy, ok, hard, pain.
 class DoneExercise {
   final String id, feedback;

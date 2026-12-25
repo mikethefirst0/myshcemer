@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../host.dart';
@@ -29,7 +30,7 @@ void _undo(BuildContext c, String text, VoidCallback f) => ScaffoldMessenger.of(
       content: Text(text),
       persist: false,
       duration: const Duration(seconds: 6),
-      action: SnackBarAction(label: 'Вернуть', onPressed: f),
+      action: SnackBarAction(label: tr('Вернуть'), onPressed: f),
     ),
   );
 
@@ -128,7 +129,7 @@ class _RoutineCard extends StatelessWidget {
           const SizedBox(width: 8),
           if (l.isNotEmpty)
             IconButton.filled(
-              tooltip: 'Начать «${r.name}»',
+              tooltip: tr('Начать «${r.name}»'),
               constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
               onPressed: () => startRoutine(context, r),
               icon: const Icon(Icons.play_arrow_rounded),
@@ -188,7 +189,7 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
         child: Row(
           children: [
             IconButton.outlined(
-              tooltip: 'Другие упражнения',
+              tooltip: tr('Другие упражнения'),
               constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
               onPressed: l.isEmpty ? null : () => setState(() => _seed++),
               icon: const Icon(Icons.shuffle),
@@ -440,7 +441,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
       title: 'Комплекс',
       actions: [
         PopupMenuButton<String>(
-          tooltip: 'Ещё',
+          tooltip: tr('Ещё'),
           onSelected: _menu,
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'copy', child: Text('Дублировать')),
@@ -470,7 +471,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
             if (r.items.isNotEmpty) ...[
               const SizedBox(width: 10),
               IconButton.outlined(
-                tooltip: 'Добавить упражнения',
+                tooltip: tr('Добавить упражнения'),
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
                 onPressed: _add,
                 icon: const Icon(Icons.add_rounded),
@@ -505,7 +506,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,
           style: context.tt.titleLarge,
-          decoration: const InputDecoration(labelText: 'Название', counterText: '', suffixIcon: Icon(Icons.edit)),
+          decoration: InputDecoration(labelText: tr('Название'), counterText: '', suffixIcon: const Icon(Icons.edit)),
           onChanged: (v) => _edit(() => r.name = v.trim().isEmpty ? 'Мой комплекс' : v.trim()),
         ),
         const SizedBox(height: 16),
@@ -647,7 +648,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
                 ReorderableDragStartListener(
                   index: n,
                   child: Semantics(
-                    label: 'Перетащить',
+                    label: tr('Перетащить'),
                     child: Container(
                       width: 40,
                       height: 88,
@@ -745,7 +746,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
                 ),
               ),
               PopupMenuButton<VoidCallback>(
-                tooltip: 'Ещё',
+                tooltip: tr('Ещё'),
                 onSelected: (f) => f(),
                 itemBuilder: (_) => [
                   if (n > 0) PopupMenuItem(value: () => _move(n, n - 1), child: const Text('Выше')),
@@ -913,12 +914,12 @@ class _PickerScreenState extends State<PickerScreen> {
                 onChanged: (v) => setState(() => _q = v),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Название или мышца',
+                  hintText: tr('Название или мышца'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _q.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Очистить',
+                          tooltip: tr('Очистить'),
                           onPressed: () => setState(() {
                             _q = '';
                             _tc.clear();
@@ -1011,7 +1012,7 @@ class _PickerScreenState extends State<PickerScreen> {
               ),
             ),
             IconButton(
-              tooltip: 'Как делать',
+              tooltip: tr('Как делать'),
               onPressed: () => go(context, ExerciseScreen(e.id)),
               icon: const Icon(Icons.info_outline),
             ),
@@ -1095,9 +1096,9 @@ Future<int?> pickClock(BuildContext context, int m, String help) async {
   final t = await showTimePicker(
     context: context,
     initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
-    helpText: help,
-    cancelText: 'Отмена',
-    confirmText: 'Готово',
+    helpText: tr(help),
+    cancelText: tr('Отмена'),
+    confirmText: tr('Готово'),
     hourLabelText: 'Часы',
     minuteLabelText: 'Минуты',
     errorInvalidText: 'Проверьте время',

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:path_drawing/path_drawing.dart';
 
 import '../data/content.dart';
@@ -60,7 +62,7 @@ class BodyMap extends StatelessWidget {
             builder: (_, box) {
               final paths = _load(side);
               return Semantics(
-                label: 'Карта мышц, $label',
+                label: tr('Карта мышц, $label'),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: onTap == null

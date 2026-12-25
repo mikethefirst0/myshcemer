@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../logic/models.dart';
 import '../logic/routines.dart';
@@ -54,7 +54,7 @@ class WeekCard extends StatelessWidget {
               for (var d = 1; d <= 7; d++)
                 Expanded(
                   child: Semantics(
-                    label: '${weekDays[d - 1]}: ${mins[d - 1] == 0 ? 'отдых' : '${mins[d - 1]} мин'}',
+                    label: '${tr(weekDays[d - 1])}: ${tr(mins[d - 1] == 0 ? 'отдых' : '${mins[d - 1]} мин')}',
                     excludeSemantics: true,
                     child: Column(
                       children: [

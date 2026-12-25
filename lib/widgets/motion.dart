@@ -3,7 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 /// Кривые M3 Expressive там, где нужна обычная анимация по времени.
 const spatial = Cubic(.38, 1.21, .22, 1), spatialFast = Cubic(.42, 1.67, .21, .9), effects = Cubic(.34, .8, .34, 1);
@@ -246,7 +247,7 @@ class _HoldButtonState extends State<HoldButton> {
     onLongPressEnd: (_) => _stop(),
     onLongPressCancel: _stop,
     child: Semantics(
-      label: widget.tip,
+      label: tr(widget.tip),
       button: true,
       child: ExcludeSemantics(
         child: IconButton.filledTonal(

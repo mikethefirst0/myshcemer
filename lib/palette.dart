@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 /// Палитра приложения. Цвет мышцы подобран так, чтобы читаться и на светлой фигуре, и на тёмной сцене.
 class Pal {

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../host.dart';
 import '../logic/store.dart';
@@ -70,7 +70,7 @@ class ShellState extends State<Shell> {
                 NavigationDestination(
                   icon: Icon(a),
                   selectedIcon: Pop(child: Icon(b)),
-                  label: t,
+                  label: tr(t),
                 ),
             ],
           ),

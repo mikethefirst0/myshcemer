@@ -226,7 +226,23 @@ class Content {
 
   factory Content.parse(String s) => Content._(jsonDecode(s));
   static late Content I;
-  static Future<void> load() async => I = Content.parse(await rootBundle.loadString('assets/data/content.json'));
+
+  /// Английские тексты лежат отдельно и накладываются на записи по идентификатору.
+  static Future<void> load([String lang = 'ru']) async {
+    final j = jsonDecode(await rootBundle.loadString('assets/data/content.json')) as Map<String, dynamic>;
+    if (lang == 'en') overlay(j, jsonDecode(await rootBundle.loadString('assets/data/content_en.json')));
+    I = Content._(j);
+  }
+
+  static void overlay(Map<String, dynamic> j, Map<String, dynamic> en) {
+    for (final e in en.entries) {
+      final t = e.value as Map<String, dynamic>;
+      for (final m in j[e.key] as List) {
+        final x = t[m['id']];
+        if (x != null) (m as Map<String, dynamic>).addAll(x as Map<String, dynamic>);
+      }
+    }
+  }
 
   List<MuscleTest> testsFor(String m) => [
     ...tests.values.where((t) => t.muscles.first == m),

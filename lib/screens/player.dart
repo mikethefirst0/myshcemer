@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../host.dart';
@@ -273,12 +275,12 @@ class _PlayerState extends State<Player> {
       appBar: _s == _S.done
           ? stageBar(title: 'Итог')
           : stageBar(
-              leading: IconButton(tooltip: 'Закончить', onPressed: _exit, icon: const Icon(Icons.close)),
+              leading: IconButton(tooltip: tr('Закончить'), onPressed: _exit, icon: const Icon(Icons.close)),
               title: '${_i + 1} из ${widget.items.length}',
               actions: [
                 if (Host.android)
                   IconButton(
-                    tooltip: Store.I.voice ? 'Выключить голос' : 'Включить голос',
+                    tooltip: tr(Store.I.voice ? 'Выключить голос' : 'Включить голос'),
                     onPressed: _toggleVoice,
                     icon: Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                   ),
@@ -526,13 +528,13 @@ class _PlayerState extends State<Player> {
               children: [
                 Expanded(child: Text('Вес гантели: ${fmt(_kg)} кг', style: context.tt.titleSmall)),
                 IconButton.outlined(
-                  tooltip: 'Меньше',
+                  tooltip: tr('Меньше'),
                   onPressed: _kg > 0 ? () => setState(() => _kg -= .5) : null,
                   icon: const Icon(Icons.remove),
                 ),
                 const SizedBox(width: 6),
                 IconButton.outlined(
-                  tooltip: 'Больше',
+                  tooltip: tr('Больше'),
                   onPressed: () => setState(() => _kg += .5),
                   icon: const Icon(Icons.add),
                 ),

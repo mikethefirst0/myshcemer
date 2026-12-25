@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../logic/models.dart';
@@ -211,8 +212,13 @@ class _MeasureState extends State<_Measure> {
   Widget build(BuildContext context) {
     final t = widget.t, v = widget.value, running = _from != null;
     final big = context.tt.headlineMedium?.copyWith(fontSize: 40, fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget round(IconData i, String tip, VoidCallback? f) =>
-        IconButton.outlined(iconSize: 26, padding: const EdgeInsets.all(12), tooltip: tip, onPressed: f, icon: Icon(i));
+    Widget round(IconData i, String tip, VoidCallback? f) => IconButton.outlined(
+      iconSize: 26,
+      padding: const EdgeInsets.all(12),
+      tooltip: tr(tip),
+      onPressed: f,
+      icon: Icon(i),
+    );
 
     final Widget body;
     switch (t.metric) {

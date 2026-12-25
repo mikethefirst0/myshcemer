@@ -3,7 +3,8 @@ import 'dart:ui' show PointMode;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../host.dart';
 import '../logic/models.dart';
@@ -99,6 +100,27 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             if (Host.android) ...[
+              const H('Health Connect'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    _switch(
+                      context,
+                      'Записывать тренировки',
+                      'Тренировки, прогулки и примерные активные калории',
+                      s.health,
+                      (v) => _health(context, v),
+                    ),
+                    _row(
+                      context,
+                      'Что записывается',
+                      'Только запись. Данные Health Connect приложение не читает',
+                      () => go(context, const HealthInfoScreen()),
+                    ),
+                  ],
+                ),
+              ),
               const H('Напоминания'),
               AppCard(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -113,6 +135,14 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
+            const H('Язык'),
+            Group(
+              options: const {'sys': 'Как в системе', 'ru': 'Русский', 'en': 'English'},
+              value: s.langPref,
+              onChanged: (v) {
+                if (v != s.langPref) s.useLang(v);
+              },
+            ),
             const H('Название приложения'),
             Pick(
               options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
@@ -192,7 +222,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             TextButton(
               onPressed: () =>
-                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.4.0'),
+                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.5.0'),
               child: const Text('Лицензии компонентов'),
             ),
           ],
@@ -200,6 +230,30 @@ class SettingsScreen extends StatelessWidget {
       },
     ),
   );
+
+  Future<void> _health(BuildContext context, bool on) async {
+    final s = Store.I;
+    if (!on) {
+      s.health = false;
+      return s.changed();
+    }
+    var st = await Host.health();
+    if (st == 'off') {
+      await Host.healthAsk();
+      st = await Host.health();
+    }
+    if (!context.mounted) return;
+    if (st == 'on') {
+      s.health = true;
+      s.changed();
+    }
+    toast(context, switch (st) {
+      'on' => 'Новые тренировки будут попадать в Health Connect',
+      'off' => 'Разрешение не выдано. Его можно дать в настройках Health Connect',
+      'update' => 'Обновите Health Connect и включите запись снова',
+      _ => 'На этом телефоне нет Health Connect',
+    });
+  }
 
   Widget _switch(BuildContext c, String t, String s, bool v, ValueChanged<bool> f) => SwitchListTile(
     title: Text(t, style: c.tt.titleSmall),
@@ -249,11 +303,48 @@ class SettingsScreen extends StatelessWidget {
     try {
       Store.I.importJson(text);
       await Host.setName(Store.I.name);
+      await Store.I.useLang(Store.I.langPref);
       if (context.mounted) toast(context, 'Данные восстановлены');
     } catch (_) {
       if (context.mounted) toast(context, 'Это не копия данных приложения. Ничего не изменилось.');
     }
   }
+}
+
+/// Что уходит в Health Connect. Этот же экран система открывает по ссылке «Политика конфиденциальности».
+class HealthInfoScreen extends StatelessWidget {
+  const HealthInfoScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Health Connect')),
+    body: PageBody(
+      max: 620,
+      children: [
+        const H('Что записывается'),
+        const Bullet('Каждая сохранённая тренировка, прогулка и пробежка: начало, конец, вид и название.'),
+        const Bullet(
+          'Активные калории. Это оценка по таблице энергозатрат за вычетом расхода в покое, а не измерение.',
+        ),
+        const H('Чего приложение не делает'),
+        const Bullet('Не читает данные Health Connect: разрешения на чтение не запрашиваются.'),
+        const Bullet('Никуда не отправляет данные: у приложения нет сервера и аккаунта.'),
+        const Bullet('Не передаёт в Health Connect тесты, дневник боли и профиль.'),
+        const SizedBox(height: 12),
+        Text(
+          'Удаление записи на экране «Прогресс» удаляет её и из Health Connect. Тренировки, сделанные до включения, не переносятся.',
+          style: context.tt.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        if (Host.android)
+          OutlinedButton(
+            onPressed: () async {
+              if (!await Host.healthOpen() && context.mounted) toast(context, 'Health Connect открыть не удалось');
+            },
+            child: const Text('Открыть Health Connect'),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Палитры с живой миниатюрой сцены.
@@ -277,7 +368,7 @@ class _Palettes extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      label: 'Палитра ${p.name}',
+      label: tr('Палитра ${p.name}'),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

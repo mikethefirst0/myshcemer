@@ -1,0 +1,195 @@
+#akrel
+Reliability of the muscle test in applied kinesiology: a systematic review (Soares et al.)
+Agreement between examiners ranged from none to high. A single test of this kind cannot be trusted as a diagnosis.
+#akhall
+Review of kinesiology research (Hall et al.)
+There was not enough evidence of diagnostic accuracy or treatment benefit.
+#dyn
+Manual muscle testing and dynamometry
+A dynamometer is more objective than a hand rating.
+#hhdsh
+Hand-held dynamometry of the shoulder: measurement properties
+Even the device barely detects changes in shoulder strength smaller than about 15%.
+#dnfnorm
+Deep neck flexor endurance: norms
+Men 38.9 ± 20.1 s, women 29.4 ± 13.7 s.
+#csep
+Push-ups: CSEP procedure and norms
+n.d.
+Age tables for men and women.
+#gripnorm
+International grip strength norms, 2.4 million adults (Tomkinson et al.)
+The norms are for a hand dynamometer. A home test does not replace it.
+#mcgill
+Trunk muscle endurance: McGill norms
+Healthy young adults. Values may differ with age.
+#sorensen
+Lower back muscle endurance: norms (Adedoyin et al.)
+The mean time is about 113 ± 46 s.
+#addu
+Adductor strengthening programme in footballers (Harøy et al.)
+The risk of groin problems was 41% lower. Participants: male footballers.
+#chair30
+30-second chair stand: norms for young adults (Lein et al.)
+Ages 19–35: 33.0 ± 5.4 repetitions.
+#chaircdc
+Chair stand: CDC thresholds for ages 60+
+n.d.
+A value below the threshold is linked to a risk of falls.
+#hambridge
+Single-leg bridge and hamstring injuries
+The study was done on footballers.
+#heelnorm
+Single-leg heel raises: norms
+The median is 25 and 24 repetitions for the two legs.
+#ankle
+Balance training and ankle sprains (Bellows, Wong)
+A review of studies on athletes.
+#footcore
+Foot strengthening in runners (Taddei et al.)
+118 runners, 12 months. Without the programme, injuries occurred 2.42 times more often.
+#footrev
+Foot muscles and the arch: a systematic review (de Souza et al.)
+Four trials, low quality of evidence.
+#balance
+Single-leg stance: norms by age
+The time shortens with age.
+#wblt
+Knee to wall: data from 899 adults
+Mobility decreases with age; on average there is no side difference.
+#acsm
+Resistance training: the ACSM position
+The basis for dosage and progression.
+#dose
+Load for strength and muscle growth: a network meta-analysis (Currier et al.)
+Different schemes work. Heavier loads are more useful for strength.
+#pain
+Should exercises be painful (Smith et al.)
+In chronic pain, mild pain during exercise did not worsen the outcome.
+#posture
+“Sit up straight”: time to re-evaluate (Slater et al.)
+There is no strong evidence for a single correct posture.
+#fhp1
+Exercises for forward head posture and neck pain (Xing et al.)
+A systematic review and meta-analysis.
+#fhp2
+Exercises and the craniovertebral angle (Carrasco-Uribarren et al.)
+A systematic review and meta-analysis.
+#fhp3
+Exercises for “upper crossed syndrome” (Sepehri et al.)
+A systematic review and meta-analysis.
+#band2
+Two minutes a day with a band against neck pain (Andersen et al.)
+198 office workers, 10 weeks. Pain fell by 1.4 points out of 10 relative to controls.
+#sitbreak
+Breaks in sitting, glucose and insulin: a meta-analysis
+A short walk every 15–20 minutes worked best. These are laboratory trials of up to 24 hours.
+#sitbreak2
+Standing or walking in breaks (Buffey et al.)
+A comparison of standing and light walking.
+#soleus
+Seated heel raises and glucose: a pilot (Elek et al.)
+Only 10 people with prediabetes. The conclusion is preliminary.
+#steps
+Daily steps and health: a meta-analysis (Ding et al.)
+7000 steps versus 2000: mortality 47% lower. This is an association, not a proven cause.
+#who
+WHO guidelines on physical activity
+150–300 minutes of moderate activity a week and strength training on at least 2 days.
+#walkback
+WalkBack: walking to prevent recurrence of back pain (Pocovi et al.)
+701 people. Pain returned after 208 days versus 112.
+#steprate
+Step rate and joint loading in running (Heiderscheit et al.)
+45 runners. An increase of 5–10% reduced the load on the knee.
+#backcoch
+Exercise for chronic low back pain: Cochrane
+249 trials. Pain is lower by 15 points out of 100 on average.
+#kneecoch
+Exercise for knee osteoarthritis: Cochrane
+139 trials. Function improves; the effect on pain is small.
+#neckcoch
+Manual therapy with exercise for neck pain: Cochrane
+A systematic review.
+#neckcpg
+Neck pain: JOSPT clinical practice guidelines
+Guidelines for physical therapists.
+#cuffcpg
+Rotator cuff tendinopathy: JOSPT guidelines
+Assessment, non-surgical treatment and return to sport.
+#pfp
+Patellofemoral pain: a review of guidelines
+Exercise and education are supported by all the guidelines found.
+#nordic
+The Nordic exercise and hamstring injuries (van Dyk et al.)
+The meta-analysis showed injuries roughly halved.
+#nordic2
+The Nordic exercise: a re-analysis of the data
+Another group judged the evidence inconclusive.
+#met
+Compendium of Physical Activities: resistance and home exercises
+MET table for calorie estimates.
+#metwalk
+Compendium of Physical Activities: walking
+MET table for walking.
+#runrct
+Hip and core programme in novice runners (Leppänen et al.)
+325 runners, 24 weeks, sessions before running supervised by a physiotherapist. Fewer leg injuries than in the stretching group: hazard ratio 0.66. The foot and ankle programme did not reduce injuries.
+#painmon
+Running with Achilles tendon pain guided by a pain scale (Silbernagel et al.)
+38 people. Those who kept loading with pain up to 5 out of 10 were no worse after a year than those who stopped for 6 weeks.
+#stretchsore
+Stretching and muscle soreness after exercise: Cochrane review
+12 studies. Stretching before or after exercise reduced soreness by about 1 point out of 100.
+#stretchinj
+Stretching before and after exercise: muscle soreness and injuries, a systematic review
+In army recruits, stretching before exercise did not noticeably lower injury risk: hazard ratio 0.95.
+#cooldown
+Do we need a cool-down after exercise: a review (Van Hooren, Peake)
+An active cool-down barely speeds up recovery. In three observational studies of runners it did not reduce the number of injuries.
+#lauersen
+Exercise to prevent sports injuries: a meta-analysis (Lauersen et al.)
+25 trials, 26,610 people, various sports. Strength training reduced the number of injuries; stretching did not.
+#appguide
+App benchmark
+This is a working threshold for comparing with yourself. There are no validated norms for this test.
+#epif
+Epifanov V. A. et al. “Therapeutic Physical Culture”, GEOTAR-Media (in Russian)
+A basic textbook on exercise therapy.
+#epif2
+“Exercise Therapy in the System of Medical Rehabilitation” (in Russian)
+A handbook for physicians.
+#sportnat
+“Sports Medicine”, national handbook (in Russian)
+An entry in the reading list of Astrakhan State Medical University.
+#frm
+“Physical and Rehabilitation Medicine”, national handbook (in Russian)
+Same list, section “Exercise therapy and sports medicine”.
+#minback
+Russian Ministry of Health: low back pain, clinical guidelines (in Russian)
+An official document.
+#mingon
+Russian Ministry of Health: knee osteoarthritis, clinical guidelines (in Russian)
+An official document.
+#mincox
+Russian Ministry of Health: hip osteoarthritis, clinical guidelines (in Russian)
+An official document.
+#whoru
+WHO: guidelines on physical activity and sedentary behaviour (Russian edition)
+A free PDF in Russian.
+#lfksm
+Journal “Exercise Therapy and Sports Medicine” (in Russian)
+A peer-reviewed journal.
+#dw
+The main textbook on manual muscle testing.
+#kendall
+Conroy V. et al. Kendall's Muscles: Testing and Function with Posture and Pain, 6th ed.
+A classic of muscle testing. Read the sections on posture alongside newer studies.
+#kisner
+A large textbook on therapeutic exercise.
+#getp
+Exercise clearance, testing and prescription.
+#brukner1
+Principles of assessment, treatment and load management.
+#brukner2
+A review of injuries by body region.

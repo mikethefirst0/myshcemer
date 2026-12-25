@@ -1,14 +1,18 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../palette.dart';
 import '../data/content.dart';
 import '../logic/models.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
+import '../widgets/chart.dart';
 import '../widgets/common.dart';
+import 'exercise.dart';
+import 'pain.dart';
 import 'test_run.dart';
 import 'today.dart';
 
@@ -24,6 +28,14 @@ class ProgressScreen extends StatelessWidget {
     final min = s.thisWeek.fold(0, (a, w) => a + w.seconds) ~/ 60;
     final kcal = s.thisWeek.fold(0.0, (a, w) => a + w.kcal);
     final hist = s.workouts.reversed.toList();
+    // Упражнения, которые делали чаще всего.
+    final times = <String, int>{};
+    for (final w in s.workouts) {
+      for (final i in w.items) {
+        if (Content.I.exercises.containsKey(i.id)) times[i.id] = (times[i.id] ?? 0) + 1;
+      }
+    }
+    final top = times.keys.toList()..sort((a, b) => times[b]!.compareTo(times[a]!));
     return StagePage(
       title: 'Прогресс',
       stage: Builder(
@@ -80,6 +92,14 @@ class ProgressScreen extends StatelessWidget {
           H('Тесты', action: 'Отчёт', onAction: () => _report(context)),
           for (final e in tested.entries) _TestCard(Content.I.tests[e.key]!, e.value),
         ],
+        const PainSection(),
+        if (top.isNotEmpty) ...[
+          const H('Упражнения'),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: [for (final id in top.take(10)) _exercise(context, id, times[id]!)]),
+          ),
+        ],
         if (hist.isNotEmpty) ...[
           const H('История'),
           AppCard(
@@ -91,6 +111,29 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
+  Widget _exercise(BuildContext context, String id, int n) {
+    final e = Content.I.exercises[id]!, h = Store.I.historyOf(id);
+    final last = h.last.$2;
+    return ListTile(
+      title: Text(e.name, style: context.tt.titleSmall),
+      subtitle: Text(
+        '${plural(n, 'занятие', 'занятия', 'занятий')}, последний раз ${last.sets} × ${last.target}${e.dose.sec ? ' с' : ''}',
+        style: context.tt.bodySmall,
+      ),
+      trailing: h.length > 1
+          ? SizedBox(
+              width: 72,
+              child: Trend(
+                [for (final x in h.skip(math.max(0, h.length - 12))) x.$2.target.toDouble()],
+                height: 34,
+                compact: true,
+              ),
+            )
+          : const Icon(Icons.chevron_right),
+      onTap: () => go(context, ExerciseScreen(id)),
+    );
+  }
+
   Widget _hist(BuildContext context, Workout w) => ListTile(
     title: Text(w.title, style: context.tt.titleSmall),
     subtitle: Text(
@@ -98,7 +141,7 @@ class ProgressScreen extends StatelessWidget {
       style: context.tt.bodySmall,
     ),
     trailing: IconButton(
-      tooltip: 'Удалить',
+      tooltip: tr('Удалить'),
       icon: const Icon(Icons.delete_outline),
       onPressed: () async {
         if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить')) {
@@ -125,7 +168,7 @@ class ProgressScreen extends StatelessWidget {
                     for (final i in w.items)
                       Bullet(
                         '${Content.I.exercises[i.id]?.name ?? i.id}: '
-                        '${const {'easy': 'легко', 'ok': 'нормально', 'hard': 'тяжело', 'pain': 'было больно'}[i.feedback]}',
+                        '${feedbackNames[i.feedback]}',
                       ),
                   ],
                 ),
@@ -244,7 +287,7 @@ class _Weeks extends StatelessWidget {
         for (final (i, (d, m)) in v.indexed)
           Expanded(
             child: Semantics(
-              label: 'Неделя с ${ruDate(d)}: $m мин',
+              label: tr('Неделя с ${ruDate(d)}: $m мин'),
               excludeSemantics: true,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),

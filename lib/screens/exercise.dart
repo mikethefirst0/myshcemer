@@ -1,11 +1,16 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
+
+import '../ui.dart';
 
 import '../data/content.dart';
+import '../logic/models.dart';
+import '../logic/planner.dart' show fmt;
 import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../theme.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/body_map.dart';
+import '../widgets/chart.dart';
 import '../widgets/common.dart';
 import 'knowledge.dart';
 import 'player.dart';
@@ -111,6 +116,7 @@ class ExerciseScreen extends StatelessWidget {
         if (e.easier.isNotEmpty) ExerciseTile(c.exercises[e.easier]!, label: 'Легче'),
         if (e.harder.isNotEmpty) ExerciseTile(c.exercises[e.harder]!, label: 'Сложнее'),
       ],
+      ..._history(context, e),
     ];
     final bar = BottomPanel(
       child: Row(
@@ -169,6 +175,79 @@ class ExerciseScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// История упражнения: сколько раз делали, как менялась доза и каким был отзыв.
+List<Widget> _history(BuildContext context, Exercise e) {
+  final all = Store.I.historyOf(e.id);
+  if (all.isEmpty) return const [];
+  final h = all.length > 30 ? all.sublist(all.length - 30) : all;
+  final best = all.map((x) => x.$2.target).reduce(math.max);
+  final kg = h.any((x) => x.$2.kg > 0);
+  final unit = e.dose.sec ? ' с' : '';
+  return [
+    const H('История'),
+    AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Stat('${all.length}', plural(all.length, 'занятие', 'занятия', 'занятий').split(' ').last),
+              ),
+              Expanded(child: Stat('$best$unit', 'лучший подход')),
+              Expanded(child: Stat(ruDate(all.last.$1), 'последний раз')),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (h.length > 1) ...[
+            Text(e.dose.sec ? 'Секунды в подходе' : 'Повторы в подходе', style: context.tt.bodySmall),
+            const SizedBox(height: 6),
+            Trend(
+              [for (final x in h) x.$2.target.toDouble()],
+              dots: [for (final x in h) feedbackColor(context, x.$2.feedback)],
+            ),
+            const SizedBox(height: 8),
+            DotLegend({for (final f in feedbackNames.keys) feedbackNames[f]!: feedbackColor(context, f)}),
+            if (kg) ...[
+              const SizedBox(height: 14),
+              Text('Вес, кг', style: context.tt.bodySmall),
+              const SizedBox(height: 6),
+              Trend([for (final x in h) x.$2.kg], height: 80),
+            ],
+            const SizedBox(height: 12),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('График появится после второго занятия.', style: context.tt.bodySmall),
+            ),
+          for (final (d, x) in h.reversed.take(5))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(color: feedbackColor(context, x.feedback), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${ruDate(d)}: ${x.sets} × ${x.target}$unit${x.kg > 0 ? ', ${fmt(x.kg)} кг' : ''}',
+                      style: context.tt.bodyMedium,
+                    ),
+                  ),
+                  Text(feedbackNames[x.feedback] ?? '', style: context.tt.bodySmall),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// Плитка каталога с крупным рисунком.

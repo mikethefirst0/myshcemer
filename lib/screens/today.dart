@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../data/content.dart';
 import '../host.dart';
@@ -10,9 +10,11 @@ import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'exercise.dart';
+import 'pain.dart';
 import 'player.dart';
 import 'reminders.dart';
 import 'routines.dart';
+import 'runner.dart';
 import 'settings.dart';
 import 'shell.dart';
 import 'test_run.dart';
@@ -46,7 +48,7 @@ class TodayScreen extends StatelessWidget {
       title: 'Сегодня',
       actions: [
         IconButton(
-          tooltip: 'Настройки',
+          tooltip: tr('Настройки'),
           onPressed: () => go(context, const SettingsScreen()),
           icon: const Icon(Icons.settings_outlined),
         ),
@@ -117,6 +119,8 @@ class TodayScreen extends StatelessWidget {
             ],
           ),
         ),
+        const H('Самочувствие'),
+        const PainCard(),
         const H('Короткие подборки'),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -128,12 +132,14 @@ class TodayScreen extends StatelessWidget {
                 ('desk', 'За рабочим столом', 'Сидя и рядом со стулом', 5),
                 ('bus', 'В транспорте', 'Незаметно, сидя или стоя', 5),
                 ('walk', 'На ходу', 'Упражнения внутри прогулки', 10),
+                ('prerun', 'Перед пробежкой', 'Движения без долгих растяжек', 5),
+                ('postrun', 'После пробежки', 'Стопа, голень, мягкая растяжка', 5),
               ])
                 _QuickTile(ctx, name, text, m),
             ],
           ),
         ),
-        const H('Ходьба и бег'),
+        H('Ходьба и бег', action: 'Бегуну', onAction: () => go(context, const RunnerScreen())),
         AppCard(
           onTap: () => showWalkSheet(context),
           child: Row(
@@ -369,7 +375,7 @@ class _WeekStrip extends StatelessWidget {
         const SizedBox(height: 5),
         // Точка: на этот день назначен свой комплекс.
         Semantics(
-          label: plan ? 'есть комплекс' : null,
+          label: plan ? tr('есть комплекс') : null,
           child: Container(
             width: 6,
             height: 6,
@@ -469,7 +475,12 @@ class PlanRow extends StatelessWidget {
                 Text(i.ex.name, style: context.tt.titleSmall),
                 const SizedBox(height: 2),
                 Text(i.doseText, style: context.tt.labelMedium),
-                Text(i.why, style: context.tt.bodySmall),
+                if (i.why.isNotEmpty) Text(i.why, style: context.tt.bodySmall),
+                if (i.eased != null)
+                  Text(
+                    'Меньше из-за боли: ${cautionNames[i.eased]!.toLowerCase()}',
+                    style: context.tt.bodySmall?.copyWith(color: context.cs.secondary),
+                  ),
               ],
             ),
           ),
@@ -492,10 +503,17 @@ class _QuickScreenState extends State<QuickScreen> {
   int _seed = DateTime.now().day;
 
   static const tips = {
-    'desk': 'Вставайте каждые 20–30 минут хотя бы на пару минут. Короткие перерывы важнее идеальной позы.',
     'bus': 'Стоя держитесь за поручень. За рулём упражнения не выполняйте, даже в пробке.',
     'walk': 'Выберите ровный участок без машин. В экран смотрите только на остановке.',
+    'prerun': 'Первые 5–10 минут бегите спокойно. Растяжка перед нагрузкой риск травм заметно не снижала.',
+    'postrun': 'Растяжка почти не уменьшает боль в мышцах на следующий день. Делайте набор, если после него приятнее.',
   };
+
+  /// Интервал берём из напоминаний, чтобы совет и настройка не расходились.
+  String get _tip =>
+      tips[widget.ctx] ??
+      'Вставайте на пару минут через равные промежутки. Лучший интервал исследования не установили. '
+          'В напоминаниях сейчас ${Store.I.breaks.every} мин.';
 
   @override
   Widget build(BuildContext context) {
@@ -504,7 +522,7 @@ class _QuickScreenState extends State<QuickScreen> {
       title: widget.name,
       actions: [
         IconButton(
-          tooltip: 'Сохранить как свой комплекс',
+          tooltip: tr('Сохранить как свой комплекс'),
           onPressed: items.isEmpty ? null : () => saveAsRoutine(context, widget.name, items),
           icon: const Icon(Icons.playlist_add),
         ),
@@ -532,17 +550,22 @@ class _QuickScreenState extends State<QuickScreen> {
           children: [
             Expanded(
               child: Group(
-                options: const {3: '3 мин', 5: '5 мин', 10: '10 мин'},
+                options: runSets.containsKey(widget.ctx)
+                    ? const {5: '5 мин', 10: '10 мин'}
+                    : const {3: '3 мин', 5: '5 мин', 10: '10 мин'},
                 value: _m,
                 onChanged: (v) => setState(() => _m = v),
               ),
             ),
-            const SizedBox(width: 10),
-            IconButton.outlined(
-              tooltip: 'Другие упражнения',
-              onPressed: () => setState(() => _seed++),
-              icon: const Icon(Icons.refresh),
-            ),
+            // У наборов для бега состав постоянный.
+            if (!runSets.containsKey(widget.ctx)) ...[
+              const SizedBox(width: 10),
+              IconButton.outlined(
+                tooltip: tr('Другие упражнения'),
+                onPressed: () => setState(() => _seed++),
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 12),
@@ -556,7 +579,7 @@ class _QuickScreenState extends State<QuickScreen> {
             ],
           ),
         ),
-        Bullet(tips[widget.ctx]!, icon: Icons.info_outline, color: context.cs.primary),
+        Bullet(_tip, icon: Icons.info_outline, color: context.cs.primary),
         if (widget.ctx == 'desk' && Host.android)
           Align(
             alignment: Alignment.centerLeft,

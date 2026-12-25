@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/content.dart';
 import 'models.dart';
+import 'pain.dart';
 import 'planner.dart';
 
 /// Готовая цель, из которой собирается черновик комплекса.
@@ -48,13 +49,15 @@ const goals = [
     ['soleus'],
     ['addu'],
   ]),
-  Goal('run', 'Ноги для бега', 'Голень, стопа, ягодицы и корпус', [
-    ['soleus', 'gastroc'],
-    ['gmed'],
-    ['hambf', 'gmax'],
-    ['quad'],
-    ['footcore', 'tibpost'],
+  // Таз и корпус первыми: у начинающих бегунов такая программа снизила число травм ног.
+  Goal('run', 'Сила для бега', 'Таз, корпус, колено, голень и стопа', [
+    ['gmed', 'gmin'],
+    ['gmax', 'hambf'],
     ['obliq', 'ql'],
+    ['quad', 'vmo'],
+    ['soleus', 'gastroc'],
+    ['tva', 'multif'],
+    ['footcore', 'tibpost'],
     ['iliopsoas'],
     ['tibant'],
   ]),
@@ -95,6 +98,8 @@ extension RoutinePlanner on Planner {
     final b = progress[e.id]?.blocked;
     if (b != null && b.isAfter(now)) return 'была боль, пауза до ${b.day}.${b.month.toString().padLeft(2, '0')}';
     if (e.primary.any((m) => state[m]?.pain ?? false)) return 'боль в тесте этой мышцы';
+    final z = e.caut.where((z) => pain[z] == PainState.stop).firstOrNull;
+    if (z != null) return 'сильная боль в зоне: ${cautionNames[z]!.toLowerCase()}';
     return null;
   }
 
@@ -191,6 +196,21 @@ List<Hint> routineHints(Planner p, Routine r) {
   if (caut.isNotEmpty) {
     out.add(
       Hint('«${caut.first.ex.name}» нагружает зону, которую вы отметили как беречь. Согласуйте с врачом или замените.'),
+    );
+  }
+  final sore = items.where((i) => p.easedBy(i.ex) != null && i.sets > 1).toList();
+  if (sore.isNotEmpty) {
+    final z = cautionNames[p.easedBy(sore.first.ex)]!.toLowerCase();
+    out.add(
+      Hint(
+        '«${sore.first.ex.name}» нагружает зону, где вы отметили боль: $z. Сделайте на подход меньше.',
+        'Убавить',
+        () {
+          for (final i in sore) {
+            i.src!.sets = math.max(1, i.sets - 1);
+          }
+        },
+      ),
     );
   }
   final str = items.where((i) => i.ex.type == 'str').toList();
