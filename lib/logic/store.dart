@@ -237,6 +237,25 @@ class Store extends ChangeNotifier {
       if (r.items.isNotEmpty && r.days.contains(DateTime.now().weekday) && !routineDone(r)) r,
   ];
 
+  /// Что передать системе для напоминаний. Сделанный сегодня комплекс не напоминает о себе.
+  List<Map<String, dynamic>> get reminders {
+    final t = DateTime.now(), p = planner;
+    return [
+      for (final r in routines)
+        if (r.time != null && r.days.isNotEmpty && r.items.isNotEmpty)
+          {
+            'id': r.id,
+            'n': r.name,
+            's':
+                'По плану на сегодня: ${(secondsOf(p.plan(r)) / 60).round()} мин, '
+                '${plural(r.items.length, 'упражнение', 'упражнения', 'упражнений')}',
+            't': r.time,
+            'd': r.days.toList()..sort(),
+            if (routineDone(r)) 'done': '${t.year}-${t.month}-${t.day}',
+          },
+    ];
+  }
+
   void deleteWorkout(Workout w) {
     workouts.remove(w);
     changed();

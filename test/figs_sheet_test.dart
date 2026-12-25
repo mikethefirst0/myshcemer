@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opora/anim/figure.dart';
@@ -32,7 +33,12 @@ void main() {
             c.save();
             c.translate((i % 4) * w * 2.05 + s * w, (i ~/ 4) * (h + 6));
             FigurePainter(f, show[s]).paint(c, const Size(w, h));
-            c.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..style = PaintingStyle.stroke..color = const Color(0x44FFFFFF));
+            c.drawRect(
+              const Rect.fromLTWH(0, 0, w, h),
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..color = const Color(0x44FFFFFF),
+            );
             c.restore();
           }
         }

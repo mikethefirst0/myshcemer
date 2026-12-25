@@ -144,7 +144,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             TextButton(
               onPressed: () =>
-                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.2.0'),
+                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.3.0'),
               child: const Text('Лицензии компонентов'),
             ),
           ],
@@ -239,10 +239,7 @@ class _Palettes extends StatelessWidget {
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20 + 6 * v),
-                    border: Border.all(
-                      width: 2.5,
-                      color: context.cs.onSurface.withValues(alpha: v.clamp(0, 1)),
-                    ),
+                    border: Border.all(width: 2.5, color: context.cs.onSurface.withValues(alpha: v.clamp(0, 1))),
                   ),
                   child: CustomPaint(size: Size.infinite, painter: _PalPainter(p, 15 + 6 * v)),
                 ),

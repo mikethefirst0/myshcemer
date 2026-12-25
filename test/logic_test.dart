@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opora/data/content.dart';
 import 'package:opora/logic/models.dart';
@@ -21,7 +22,11 @@ void main() {
     }
     for (final a in [...c.exercises.values.map((e) => e.anim), ...c.tests.values.map((t) => t.anim)]) {
       final id = a.substring(2);
-      expect(a.startsWith('f:') ? c.figs.containsKey(id) : File('assets/svg/${id}_0.svg').existsSync(), isTrue, reason: a);
+      expect(
+        a.startsWith('f:') ? c.figs.containsKey(id) : File('assets/svg/${id}_0.svg').existsSync(),
+        isTrue,
+        reason: a,
+      );
     }
     for (final e in c.exercises.values) {
       if (e.easier.isNotEmpty) expect(c.exercises, contains(e.easier));
@@ -59,8 +64,18 @@ void main() {
   });
 
   test('план непустой, укладывается во время, соблюдает ограничения', () {
-    for (final eq in [<String>{}, {'chair', 'wall'}, equipmentNames.keys.toSet()]) {
-      for (final caut in [<String>{}, {'knee'}, {'back', 'neck'}, {'shoulder', 'wrist'}, {'preg'}]) {
+    for (final eq in [
+      <String>{},
+      {'chair', 'wall'},
+      equipmentNames.keys.toSet(),
+    ]) {
+      for (final caut in [
+        <String>{},
+        {'knee'},
+        {'back', 'neck'},
+        {'shoulder', 'wrist'},
+        {'preg'},
+      ]) {
         for (final minutes in [10, 25, 45]) {
           for (final lvl in [0, 2]) {
             final s = store()
@@ -92,7 +107,9 @@ void main() {
       final s = store()..profile = Profile(equipment: equipmentNames.keys.toSet(), minutes: 25);
       s.tests.add(TestResult(t.id, DateTime.now(), 0, t.sides == 2 ? 0 : null, false));
       expect(s.planner.weak, contains(m), reason: m);
-      final ids = [for (var i = 0; i < 2; i++) ...s.planner.session(1, i).expand((x) => [...x.ex.primary, ...x.ex.secondary])];
+      final ids = [
+        for (var i = 0; i < 2; i++) ...s.planner.session(1, i).expand((x) => [...x.ex.primary, ...x.ex.secondary]),
+      ];
       expect(ids, contains(m), reason: 'нет в плане: $m');
 
       final h = store()..profile = Profile(equipment: equipmentNames.keys.toSet());
@@ -157,7 +174,13 @@ void main() {
     final j = jsonEncode(s.toJson());
     final n = Store(c)..importJson(j);
     expect(jsonEncode(n.toJson()), j);
-    for (final bad in ['{}', '[]', 'x', '{"v":1,"profile":{}}', '{"v":1,"profile":{"male":"да"},"tests":[],"workouts":[]}']) {
+    for (final bad in [
+      '{}',
+      '[]',
+      'x',
+      '{"v":1,"profile":{}}',
+      '{"v":1,"profile":{"male":"да"},"tests":[],"workouts":[]}',
+    ]) {
       expect(() => n.importJson(bad), throwsA(anything), reason: bad);
       expect(jsonEncode(n.toJson()), j, reason: bad);
     }

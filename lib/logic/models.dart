@@ -113,13 +113,17 @@ class Routine {
 
   /// Менять повторы и секунды по отзывам.
   bool auto;
+
+  /// Время напоминания в минутах от полуночи. null: не напоминать.
+  int? time;
   List<RoutineItem> items;
-  Routine(this.id, this.name, this.items, {Set<int>? days, this.auto = true}) : days = days ?? {};
+  Routine(this.id, this.name, this.items, {Set<int>? days, this.auto = true, this.time}) : days = days ?? {};
   Map<String, dynamic> toJson() => {
     'id': id,
     'n': name,
     'd': days.toList(),
     'a': auto,
+    if (time != null) 't': time,
     'i': [for (final i in items) i.toJson()],
   };
   factory Routine.fromJson(Map<String, dynamic> j) => Routine(
@@ -128,6 +132,7 @@ class Routine {
     [for (final i in j['i'] as List) RoutineItem.fromJson(i)],
     days: {...?(j['d'] as List?)?.cast<int>()},
     auto: j['a'] ?? true,
+    time: j['t'],
   );
 }
 

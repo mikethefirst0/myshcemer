@@ -24,6 +24,35 @@ class Host {
     }
   }
 
+  /// Передаёт системе расписание напоминаний.
+  static Future<void> remind(String json) async {
+    if (!android) return;
+    try {
+      await _ch.invokeMethod('remind', json);
+    } catch (_) {}
+  }
+
+  /// Спрашивает разрешение на уведомления, если его ещё нет.
+  static Future<bool> askNotify() async {
+    try {
+      return await _ch.invokeMethod<bool>('askNotify') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Открытие комплекса из уведомления: и при запуске, и в уже работающем приложении.
+  static Future<void> onOpen(void Function(String id) f) async {
+    if (!android) return;
+    _ch.setMethodCallHandler((c) async {
+      if (c.method == 'open') f(c.arguments as String);
+    });
+    try {
+      final id = await _ch.invokeMethod<String>('opened');
+      if (id != null) f(id);
+    } catch (_) {}
+  }
+
   static Future<Color?> accent() async {
     if (!android) return null;
     try {

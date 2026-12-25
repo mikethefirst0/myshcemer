@@ -79,6 +79,7 @@ const goals = [
     ['wristext'],
     ['wristflex', 'handint'],
     ['supin', 'pronat'],
+    ['lats', 'rhomb'],
   ]),
   Goal('desk', 'За столом', 'Сидя и рядом со стулом', [], ctx: 'desk'),
   Goal('bus', 'В транспорте', 'Незаметно, сидя или стоя', [], ctx: 'bus'),
@@ -104,7 +105,7 @@ extension RoutinePlanner on Planner {
 
   /// Черновик комплекса под цель и время.
   List<PlanItem> build(Goal g, int minutes, {int seed = 0}) {
-    if (g.ctx != null) return quick(g.ctx!, minutes, seed);
+    if (g.ctx != null) return arrange(quick(g.ctx!, minutes, seed, sets: minutes >= 10 ? 2 : 1));
     var groups = g.groups;
     if (g.id == 'weak') {
       final w = weak;
@@ -121,7 +122,9 @@ extension RoutinePlanner on Planner {
     void add(Exercise? e, String why, int? sets) {
       if (e == null || used.contains(e.id)) return;
       final it = item(e, why, sets: sets);
-      while (it.sets > 1 && time + it.seconds > budget + 30) {
+      // Лучше меньше упражнений, но по два подхода.
+      final least = minutes >= 10 ? 2 : 1;
+      while (it.sets > least && time + it.seconds > budget + 30) {
         it.sets--;
       }
       if (out.isNotEmpty && time + it.seconds > budget + 45) return;
@@ -194,15 +197,17 @@ List<Hint> routineHints(Planner p, Routine r) {
   final sec = secondsOf(items);
   final f = items.first.ex;
   final w = p.warmUp(r.items.length);
-  if (sec >= 900 && str.isNotEmpty && _order(f) != 0 && !_warmIds.contains(f.id) && w != null) {
+  // Лёгкие напряжения сидя и в дороге разминки не требуют.
+  final light = ['desk', 'bus'].any((x) => items.every((i) => i.ex.ctx.contains(x)));
+  if (sec >= 900 && !light && str.isNotEmpty && _order(f) != 0 && !_warmIds.contains(f.id) && w != null) {
     out.add(
       Hint('Нет разминки. Начните с лёгкого движения.', 'Добавить', () {
         r.items.insert(0, routineItem(p.item(w, '', sets: 1)));
       }),
     );
   }
-  final one = str.where((i) => i.sets == 1).toList();
-  if (one.length >= 2) {
+  final one = str.where((i) => i.sets == 1 && !_warmIds.contains(i.ex.id)).toList();
+  if (sec >= 480 && one.length >= 2) {
     out.add(
       Hint(
         'Для роста силы ACSM (2026) советует 2–3 подхода, а здесь в ${one.length} упражнениях по одному.',
@@ -215,8 +220,8 @@ List<Hint> routineHints(Planner p, Routine r) {
       ),
     );
   }
-  bool has(List<String> ms) => items.any((i) => i.ex.type != 'mob' && i.ex.primary.any(ms.contains));
-  if (has(['pec', 'antdelt']) && !has(['lats', 'rhomb', 'midtrap', 'lowtrap', 'postdelt'])) {
+  int count(List<String> ms) => items.where((i) => i.ex.type != 'mob' && i.ex.primary.any(ms.contains)).length;
+  if (count(['pec', 'antdelt']) >= 2 && count(['lats', 'rhomb', 'midtrap', 'lowtrap', 'postdelt']) == 0) {
     out.add(const Hint('Есть жим, но нет тяги. Добавьте упражнение на верх спины.'));
   }
   if (sec > 3600) out.add(const Hint('Вышло больше часа. Два коротких комплекса выполнять проще.'));
@@ -244,6 +249,94 @@ String? feedbackItem(Exercise e, RoutineItem i, String fb) {
   final u = e.dose.sec ? 'с' : 'раз';
   return '«${e.name}»: в следующий раз ${i.target} $u вместо $was.';
 }
+
+/// Крупные группы мышц для недельного баланса.
+const majors = {
+  'Бёдра спереди': ['quad', 'vmo', 'rectfem'],
+  'Ягодицы и бёдра сзади': ['gmax', 'hambf', 'hammed'],
+  'Икры': ['gastroc', 'soleus'],
+  'Грудь': ['pec'],
+  'Спина': ['lats', 'rhomb', 'midtrap', 'lowtrap'],
+  'Плечи': ['antdelt', 'middelt', 'postdelt'],
+  'Руки': ['biceps', 'brachialis', 'triceps'],
+  'Корпус': ['rectus', 'obliq', 'tva', 'multif', 'erector'],
+};
+
+class GroupLoad {
+  final String name;
+  final List<String> ids;
+  final int days;
+  final double sets;
+  const GroupLoad(this.name, this.ids, this.days, this.sets);
+}
+
+/// Подходы группы за одно занятие: основная работа целиком, вспомогательная за половину.
+double _setsOf(List<PlanItem> l, List<String> ids) => l.fold(
+  0,
+  (a, i) => i.ex.type == 'mob' || i.ex.type == 'cardio'
+      ? a
+      : i.ex.primary.any(ids.contains)
+      ? a + i.sets
+      : i.ex.secondary.any(ids.contains)
+      ? a + i.sets / 2
+      : a,
+);
+
+/// Сколько дней и подходов получает каждая группа по расписанию.
+List<GroupLoad> weekLoad(Planner p, Iterable<Routine> rs) {
+  final plans = {for (final r in rs) r: p.plan(r)};
+  return [
+    for (final g in majors.entries)
+      () {
+        final day = [
+          for (var d = 1; d <= 7; d++)
+            plans.entries.where((e) => e.key.days.contains(d)).fold(0.0, (a, e) => a + _setsOf(e.value, g.value)),
+        ];
+        return GroupLoad(g.key, g.value, day.where((s) => s >= 1).length, day.fold(0, (a, b) => a + b));
+      }(),
+  ];
+}
+
+/// Сколько дней в неделю мышца получает хотя бы один подход, по тому же счёту, что и группы.
+Map<String, int> muscleDays(Planner p, Iterable<Routine> rs) {
+  final plans = {for (final r in rs) r: p.plan(r)}, out = <String, int>{};
+  final ids = {
+    for (final l in plans.values)
+      for (final i in l) ...[...i.ex.primary, ...i.ex.secondary],
+  };
+  for (final m in ids) {
+    for (var d = 1; d <= 7; d++) {
+      final sets = plans.entries.where((e) => e.key.days.contains(d)).fold(0.0, (a, e) => a + _setsOf(e.value, [m]));
+      if (sets >= 1) out[m] = (out[m] ?? 0) + 1;
+    }
+  }
+  return out;
+}
+
+/// Комплекс на группы, которым не хватает нагрузки.
+List<RoutineItem> fillWeek(Planner p, List<GroupLoad> low) =>
+    p.build(Goal('gap', '', '', [for (final g in low) g.ids]), low.length > 3 ? 30 : 20).map(routineItem).toList();
+
+/// Два самых свободных дня, не подряд.
+Set<int> freeDays(Iterable<Routine> rs) {
+  int busy(int d) => rs.where((r) => r.days.contains(d)).length;
+  var best = {1, 4}, score = 1 << 20;
+  for (var a = 1; a <= 7; a++) {
+    for (var b = a + 2; b <= 7; b++) {
+      final gap = math.min(b - a, 7 - b + a);
+      if (gap < 2) continue;
+      final near = [a, b].fold(0, (s, d) => s + busy(d % 7 + 1) + busy((d + 5) % 7 + 1));
+      final v = (busy(a) + busy(b)) * 100 + near * 10 - gap;
+      if (v < score) {
+        score = v;
+        best = {a, b};
+      }
+    }
+  }
+  return best;
+}
+
+String clock(int m) => '${'${m ~/ 60}'.padLeft(2, '0')}:${'${m % 60}'.padLeft(2, '0')}';
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 String daysText(Set<int> d) =>

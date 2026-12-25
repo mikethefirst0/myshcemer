@@ -216,7 +216,7 @@ class Planner {
   }
 
   /// Короткая подборка под ситуацию: стол, транспорт, прогулка.
-  List<PlanItem> quick(String ctx, int minutes, int seed) {
+  List<PlanItem> quick(String ctx, int minutes, int seed, {int sets = 1}) {
     final used = <String>{};
     final out = <PlanItem>[];
     var time = 0;
@@ -235,7 +235,7 @@ class Planner {
         if (used.contains(e.id)) continue;
         final r = c.muscles[e.primary.first]!.region;
         if ((regions[r] ?? 0) >= round) continue;
-        final it = item(e, c.mName(e.primary.first), sets: ctx == 'walk' ? math.min(3, e.dose.sets) : 1);
+        final it = item(e, c.mName(e.primary.first), sets: ctx == 'walk' ? math.min(3, e.dose.sets) : sets);
         if (time + it.seconds > minutes * 60 + 60) continue;
         used.add(e.id);
         regions[r] = (regions[r] ?? 0) + 1;

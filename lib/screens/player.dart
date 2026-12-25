@@ -161,7 +161,9 @@ class _PlayerState extends State<Player> {
     final real = DateTime.now().difference(_started).inSeconds;
     final secs = math.max(30, math.min(real, (_secs * 1.6).round()));
     // Меньше половины программы не считаем полной тренировкой.
-    final kind = (widget.kind == 'program' || widget.kind == 'own') && _done.length * 2 < widget.items.length ? 'quick' : widget.kind;
+    final kind = (widget.kind == 'program' || widget.kind == 'own') && _done.length * 2 < widget.items.length
+        ? 'quick'
+        : widget.kind;
     final w = Workout(DateTime.now(), widget.title, kind, secs, _kcal, _done);
     _notes = Store.I.addWorkout(w, routine: widget.routine, own: _own);
     setState(() {

@@ -12,10 +12,12 @@ import 'package:opora/logic/routines.dart';
 import 'package:opora/logic/store.dart';
 import 'package:opora/main.dart';
 import 'package:opora/palette.dart';
+import 'package:opora/screens/catalog.dart';
 import 'package:opora/screens/exercise.dart';
 import 'package:opora/screens/player.dart';
 import 'package:opora/screens/routines.dart';
 import 'package:opora/screens/settings.dart';
+import 'package:opora/screens/week.dart';
 import 'package:opora/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,7 +42,9 @@ void main() {
     }
 
     await font('Golos', 'assets/fonts/Golos.ttf');
-    final root = File(Platform.resolvedExecutable).path.split('${Platform.pathSeparator}cache${Platform.pathSeparator}').first;
+    final root = File(Platform.resolvedExecutable).path
+        .split('${Platform.pathSeparator}cache${Platform.pathSeparator}')
+        .first;
     final icons = '$root/cache/artifacts/material_fonts/materialicons-regular.otf';
     if (File(icons).existsSync()) await font('MaterialIcons', icons);
   });
@@ -122,6 +126,47 @@ void main() {
       expect(s.weekProgramDone, 3);
     });
 
+    test('готовый черновик не получает замечаний', () {
+      final s = fresh();
+      final bad = <String>[];
+      for (final g in goals) {
+        for (final m in [5, 10, 20, 30]) {
+          for (final seed in [0, 1, 2]) {
+            final r = Routine('t', g.name, s.planner.build(g, m, seed: seed).map(routineItem).toList());
+            bad.addAll(routineHints(s.planner, r).map((h) => '${g.id} $m $seed: ${h.text}'));
+          }
+        }
+      }
+      expect(bad, isEmpty);
+    });
+
+    test('неделя: недостающее собирается и закрывает пробелы', () {
+      final s = fresh();
+      expect(weekLoad(s.planner, s.routines).every((g) => g.days == 0), isTrue);
+      expect(freeDays(const []).length, 2);
+      final r = s.addRoutine('Всё тело', fillWeek(s.planner, weekLoad(s.planner, s.routines)));
+      r.days = freeDays(const []);
+      final low = weekLoad(s.planner, s.routines).where((g) => g.days < 2).toList();
+      expect(low.length, lessThanOrEqualTo(2), reason: low.map((g) => g.name).join(', '));
+      final free = freeDays(s.routines);
+      expect(free.intersection(r.days), isEmpty);
+      if (low.isNotEmpty) {
+        s.addRoutine('Ещё', fillWeek(s.planner, low)).days = free;
+        expect(weekLoad(s.planner, s.routines).where((g) => g.days < 2), isEmpty);
+      }
+    });
+
+    test('напоминания: только с днём и временем, сделанное сегодня молчит', () {
+      final s = fresh();
+      final r = s.addRoutine('Утро', s.planner.build(goals[1], 10).map(routineItem).toList())..time = 7 * 60 + 5;
+      expect(s.reminders, isEmpty);
+      r.days = {DateTime.now().weekday};
+      expect(s.reminders.single['t'], 425);
+      expect(clock(425), '07:05');
+      expect(s.reminders.single.containsKey('done'), isFalse);
+      expect(Routine.fromJson(jsonDecode(jsonEncode(r.toJson()))).time, 425);
+    });
+
     test('подсказки чинят то, о чём говорят', () {
       final s = fresh();
       final str = c.exercises.values.where((e) => e.type == 'str' && s.planner.allowed(e)).take(12);
@@ -138,7 +183,10 @@ void main() {
     });
 
     test('контраст текста во всех палитрах не ниже 4,5', () {
-      for (final p in [...palettes, for (final h in [0, 60, 120, 200, 300]) Pal.wallpaper(HSLColor.fromAHSL(1, h * 1.0, .6, .45).toColor())]) {
+      for (final p in [
+        ...palettes,
+        for (final h in [0, 60, 120, 200, 300]) Pal.wallpaper(HSLColor.fromAHSL(1, h * 1.0, .6, .45).toColor()),
+      ]) {
         for (final black in [false, true]) {
           Stage.apply(p, black: black);
           for (final b in Brightness.values) {
@@ -268,10 +316,87 @@ void main() {
     });
   }
 
+  for (final (w, h, k) in [(360.0, 740.0, 1.0), (360.0, 740.0, 1.4), (386.0, 835.0, 1.25), (1280.0, 800.0, 1.0)]) {
+    testWidgets('неделя и напоминание: ${w.toInt()} × $k', (t) async {
+      size(t, w, h, k);
+      const ch = MethodChannel('opora/host');
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => c.method == 'askNotify' ? true : null);
+      addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(ch, null));
+      final s = fresh()
+        ..palette = k == 1.25 ? 'graphite' : 'petrol'
+        ..theme = k == 1.4 ? 'dark' : 'light';
+      final tag = '${w.toInt()}_$k';
+      final r = s.addRoutine('Осанка и шея', s.planner.build(goals[2], 20).map(routineItem).toList())..days = {1, 4};
+      final down = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+
+      await open(
+        t,
+        const Scaffold(
+          body: SingleChildScrollView(padding: EdgeInsets.all(16), child: WeekCard()),
+        ),
+      );
+      await shot(t, 'wcard_$tag');
+      await open(t, const WeekScreen());
+      await shot(t, 'week_$tag');
+      await t.scrollUntilVisible(find.text('Отдых').first, 150, scrollable: down.first);
+      await settle(t);
+      await t.tap(find.text('Отдых').hitTestable().first);
+      await settle(t);
+      await shot(t, 'wday_$tag');
+      await t.tap(find.byType(CheckboxListTile));
+      await settle(t);
+      expect(r.days.length, 3);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await t.scrollUntilVisible(find.textContaining('ACSM'), 250, scrollable: down.first);
+      await settle(t);
+      await shot(t, 'week2_$tag');
+      await t.tap(find.text('Собрать недостающее'));
+      await settle(t);
+      expect(s.routines.length, 2);
+      expect(s.routines.last.days.length, 2);
+      expect(find.byType(RoutineScreen), findsOneWidget);
+
+      await open(t, RoutineScreen(r));
+      await t.scrollUntilVisible(find.text('Напоминать'), 120, scrollable: down.first);
+      await settle(t);
+      await t.ensureVisible(find.text('Напоминать'));
+      await settle(t);
+      await t.tap(find.text('Напоминать'));
+      await settle(t);
+      await shot(t, 'time_$tag');
+      await t.tap(find.text('Готово'));
+      await settle(t);
+      expect(r.time, 19 * 60);
+      expect(find.text('Напомним в 19:00'), findsOneWidget);
+      await shot(t, 'remind_$tag');
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('фильтры убирают клавиатуру поиска', (t) async {
+    size(t, 386, 835, 1.25);
+    fresh();
+    await open(t, const Scaffold(body: CatalogScreen()));
+    await t.tap(find.byType(EditableText).first);
+    await settle(t);
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.tap(find.byIcon(Icons.tune).first);
+    await settle(t);
+    expect(t.testTextInput.isVisible, isFalse);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(t.testTextInput.isVisible, isFalse);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('комплекс проходится до конца, пустой черновик исчезает', (t) async {
     size(t, 386, 835, 1.25);
     final s = fresh()..palette = 'forest';
-    final e = c.exercises.values.firstWhere((e) => e.type == 'str' && !e.dose.sec && !e.dose.two && e.dose.hi >= 12 && e.dose.lo <= 10 && s.planner.allowed(e));
+    final e = c.exercises.values.firstWhere(
+      (e) =>
+          e.type == 'str' && !e.dose.sec && !e.dose.two && e.dose.hi >= 12 && e.dose.lo <= 10 && s.planner.allowed(e),
+    );
     final r = s.addRoutine('Мини', [RoutineItem(e.id, 2, 10, 30), RoutineItem(e.id, 2, 10, 0)]);
     await open(t, RoutineScreen(r));
     await t.tap(find.text('Начать'));

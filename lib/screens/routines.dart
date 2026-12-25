@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
+import '../host.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/routines.dart';
@@ -16,6 +17,7 @@ import '../widgets/motion.dart';
 import 'exercise.dart';
 import 'player.dart';
 import 'today.dart';
+import 'week.dart';
 
 int _min(Iterable<PlanItem> l) => math.max(1, (secondsOf(l) / 60).round());
 String _count(int n) => plural(n, 'упражнение', 'упражнения', 'упражнений');
@@ -84,6 +86,7 @@ class RoutinesSection extends StatelessWidget {
             ),
           ),
         for (final r in list) _RoutineCard(r, due: due.contains(r), key: ValueKey(r.id)),
+        if (s.routines.any((r) => r.items.isNotEmpty)) const WeekCard(),
       ],
     );
   }
@@ -102,7 +105,7 @@ class _RoutineCard extends StatelessWidget {
         ? 'По расписанию сегодня'
         : r.days.isEmpty
         ? null
-        : daysText(r.days);
+        : '${daysText(r.days)}${r.time == null ? '' : ', ${clock(r.time!)}'}';
     return AppCard(
       padding: const EdgeInsets.all(12),
       color: due ? context.cs.primaryContainer : null,
@@ -516,6 +519,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
           alignment: Alignment.topCenter,
           child: Column(
             children: [
+              if (r.days.isNotEmpty && Host.android) _reminder(context),
               const SizedBox(width: double.infinity, height: 12),
               for (final h in routineHints(p, r)) _hint(context, h),
             ],
@@ -545,6 +549,45 @@ class _RoutineScreenState extends State<RoutineScreen> {
           ),
       ],
     );
+  }
+
+  Widget _reminder(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      onTap: _pickTime,
+      leading: Icon(r.time == null ? Icons.notifications_none : Icons.notifications_active_outlined),
+      title: Text(r.time == null ? 'Напоминать' : 'Напомним в ${clock(r.time!)}', style: context.tt.titleSmall),
+      subtitle: Text(
+        r.time == null ? 'В дни занятий, в выбранное время' : 'Может прийти чуть позже',
+        style: context.tt.bodySmall,
+      ),
+      trailing: Switch(value: r.time != null, onChanged: (v) => v ? _pickTime() : _edit(() => r.time = null)),
+    ),
+  );
+
+  Future<void> _pickTime() async {
+    final m = r.time ?? 19 * 60;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+      helpText: 'Когда напомнить',
+      cancelText: 'Отмена',
+      confirmText: 'Готово',
+      hourLabelText: 'Часы',
+      minuteLabelText: 'Минуты',
+      errorInvalidText: 'Проверьте время',
+      builder: (c, w) => MediaQuery(
+        data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+        child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: w!),
+      ),
+    );
+    if (t == null || !mounted) return;
+    final ok = await Host.askNotify();
+    if (!mounted) return;
+    if (!ok) return toast(context, 'Уведомления запрещены. Разрешите их в настройках телефона.');
+    tick();
+    _edit(() => r.time = t.hour * 60 + t.minute);
   }
 
   Widget _hint(BuildContext context, Hint h) => Container(

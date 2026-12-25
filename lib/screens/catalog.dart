@@ -181,7 +181,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  void _filters() => showModalBottomSheet<void>(
+  void _filters() {
+    // Иначе после закрытия листа снова откроется клавиатура поиска.
+    FocusManager.instance.primaryFocus?.unfocus();
+    _sheet();
+  }
+
+  void _sheet() => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

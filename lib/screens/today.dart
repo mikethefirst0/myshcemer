@@ -303,7 +303,10 @@ class _WeekStrip extends StatelessWidget {
       for (final w in s.thisWeek)
         if (Store.counts(w)) Store.day(w.date),
     };
-    final planned = {for (final r in s.routines) if (r.items.isNotEmpty) ...r.days};
+    final planned = {
+      for (final r in s.routines)
+        if (r.items.isNotEmpty) ...r.days,
+    };
     final any = {for (final w in s.thisWeek) Store.day(w.date)};
     return AppCard(
       child: Column(
@@ -314,7 +317,17 @@ class _WeekStrip extends StatelessWidget {
           Row(
             children: [
               for (var i = 0; i < 7; i++)
-                Expanded(child: _day(context, DateTime(mo.year, mo.month, mo.day + i), i, today, prog, any, planned.contains(i + 1))),
+                Expanded(
+                  child: _day(
+                    context,
+                    DateTime(mo.year, mo.month, mo.day + i),
+                    i,
+                    today,
+                    prog,
+                    any,
+                    planned.contains(i + 1),
+                  ),
+                ),
             ],
           ),
         ],
