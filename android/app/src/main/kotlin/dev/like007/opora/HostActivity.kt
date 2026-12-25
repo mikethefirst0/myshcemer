@@ -39,6 +39,19 @@ class HostActivity : FlutterActivity() {
                     Reminders.save(applicationContext, call.arguments as String)
                     result.success(null)
                 }
+                "say" -> {
+                    Voice.say(this, call.arguments as String)
+                    result.success(null)
+                }
+                "beep" -> {
+                    Voice.beep(call.arguments == true)
+                    result.success(null)
+                }
+                "hush" -> {
+                    Voice.hush()
+                    result.success(null)
+                }
+                "voice" -> Voice.check(this) { result.success(it) }
                 "opened" -> result.success(
                     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else take(intent)
                 )
@@ -84,6 +97,11 @@ class HostActivity : FlutterActivity() {
         prefs.edit().putString("alias", target).commit()
         set(target, if (target == MAIN) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
         aliases.values.filter { it != target && it != MAIN }.forEach { set(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) }
+    }
+
+    override fun onDestroy() {
+        Voice.release()
+        super.onDestroy()
     }
 
     override fun onStop() {

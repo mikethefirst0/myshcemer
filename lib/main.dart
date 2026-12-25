@@ -10,6 +10,7 @@ import 'palette.dart';
 import 'screens/onboarding.dart';
 import 'screens/routines.dart';
 import 'screens/shell.dart';
+import 'screens/today.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -36,9 +37,15 @@ void _remind() {
 
 void _open(String id) {
   final r = Store.I.routines.where((r) => r.id == id).firstOrNull;
-  if (r == null || !Store.I.onboarded) return;
+  // Перерыв от сидения ведёт в короткую подборку, проверка мышц остаётся на экране дня.
+  final Widget? page = id == '@desk'
+      ? const QuickScreen('desk', 'За рабочим столом', 3)
+      : r == null
+      ? null
+      : RoutineScreen(r);
+  if (page == null || !Store.I.onboarded) return;
   WidgetsBinding.instance.addPostFrameCallback(
-    (_) => _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => RoutineScreen(r))),
+    (_) => _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => page)),
   );
   WidgetsBinding.instance.scheduleFrame();
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,13 @@ class Store extends ChangeNotifier {
   bool saveFailed = false;
   String theme = 'system', palette = 'petrol', name = 'sys';
   bool black = false;
+
+  /// Тренировка: голос, сигналы таймера и переходы без нажатий.
+  bool voice = false, beeps = true, chain = true;
+  Breaks breaks = Breaks();
+
+  /// Напоминать о повторной проверке через четыре недели.
+  bool retest = false;
 
   /// Цвет обоев, живёт до перезапуска.
   Color? wall;
@@ -55,6 +63,11 @@ class Store extends ChangeNotifier {
     'palette': palette,
     'black': black,
     'name': name,
+    'voice': voice,
+    'beeps': beeps,
+    'chain': chain,
+    'breaks': breaks.toJson(),
+    'retest': retest,
     'start': start?.toIso8601String(),
     'tests': [for (final t in tests) t.toJson()],
     'workouts': [for (final w in workouts) w.toJson()],
@@ -72,6 +85,11 @@ class Store extends ChangeNotifier {
     palette = j['palette'] ?? 'petrol';
     black = j['black'] ?? false;
     name = j['name'] ?? 'sys';
+    voice = j['voice'] ?? false;
+    beeps = j['beeps'] ?? true;
+    chain = j['chain'] ?? true;
+    breaks = Breaks.fromJson(j['breaks']);
+    retest = j['retest'] ?? false;
     start = j['start'] == null ? null : DateTime.parse(j['start']);
     tests = [
       for (final t in j['tests'] as List)
@@ -181,6 +199,12 @@ class Store extends ChangeNotifier {
 
   bool get retestDue => lastScreening != null && DateTime.now().difference(lastScreening!).inDays >= 28;
 
+  /// День, когда пора повторить проверку.
+  DateTime? get retestDay {
+    final l = lastScreening;
+    return l == null ? null : DateTime(l.year, l.month, l.day + 28);
+  }
+
   void addTest(TestResult r) {
     tests.add(r);
     changed();
@@ -240,7 +264,32 @@ class Store extends ChangeNotifier {
   /// Что передать системе для напоминаний. Сделанный сегодня комплекс не напоминает о себе.
   List<Map<String, dynamic>> get reminders {
     final t = DateTime.now(), p = planner;
+    final rd = retestDay;
+    // После любой записанной нагрузки перерыв не нужен, пока не пройдёт интервал.
+    final quiet = workouts.isEmpty
+        ? 0
+        : workouts.map((w) => w.date.millisecondsSinceEpoch).reduce(math.max) + breaks.every * 60000;
     return [
+      if (breaks.on && breaks.days.isNotEmpty)
+        for (final m in breaks.slots)
+          {
+            'id': '@desk',
+            'n': 'Пора встать',
+            's': 'Пройдитесь или сделайте три минуты упражнений у стола',
+            't': m,
+            'd': breaks.days.toList()..sort(),
+            'x': breaks.every,
+            if (quiet > t.millisecondsSinceEpoch) 'q': quiet,
+          },
+      if (retest && rd != null && rd.add(const Duration(hours: 10)).isAfter(t))
+        {
+          'id': '@test',
+          'n': 'Пора проверить мышцы',
+          's': 'С прошлой проверки прошло четыре недели. План перестроится по новым результатам',
+          't': 600,
+          'd': const <int>[],
+          'on': '${rd.year}-${rd.month}-${rd.day}',
+        },
       for (final r in routines)
         if (r.time != null && r.days.isNotEmpty && r.items.isNotEmpty)
           {

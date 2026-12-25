@@ -38,6 +38,28 @@ class Profile {
   );
 }
 
+/// Напоминания о перерывах от сидения. Время в минутах от полуночи.
+class Breaks {
+  bool on;
+  int every, from, to;
+  Set<int> days;
+  Breaks({this.on = false, this.every = 45, this.from = 9 * 60, this.to = 18 * 60, Set<int>? days})
+    : days = days ?? {1, 2, 3, 4, 5};
+
+  /// Первое через интервал после начала дня: человек только что сел.
+  List<int> get slots => [for (var t = from + every; t <= to; t += every) t];
+  Map<String, dynamic> toJson() => {'on': on, 'e': every, 'f': from, 't': to, 'd': days.toList()};
+  factory Breaks.fromJson(Map<String, dynamic>? j) => j == null
+      ? Breaks()
+      : Breaks(
+          on: j['on'] ?? false,
+          every: j['e'] ?? 45,
+          from: j['f'] ?? 540,
+          to: j['t'] ?? 1080,
+          days: {...?(j['d'] as List?)?.cast<int>()},
+        );
+}
+
 class TestResult {
   final String test;
   final DateTime date;

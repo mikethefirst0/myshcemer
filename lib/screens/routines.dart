@@ -567,27 +567,13 @@ class _RoutineScreenState extends State<RoutineScreen> {
   );
 
   Future<void> _pickTime() async {
-    final m = r.time ?? 19 * 60;
-    final t = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
-      helpText: 'Когда напомнить',
-      cancelText: 'Отмена',
-      confirmText: 'Готово',
-      hourLabelText: 'Часы',
-      minuteLabelText: 'Минуты',
-      errorInvalidText: 'Проверьте время',
-      builder: (c, w) => MediaQuery(
-        data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
-        child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: w!),
-      ),
-    );
+    final t = await pickClock(context, r.time ?? 19 * 60, 'Когда напомнить');
     if (t == null || !mounted) return;
     final ok = await Host.askNotify();
     if (!mounted) return;
     if (!ok) return toast(context, 'Уведомления запрещены. Разрешите их в настройках телефона.');
     tick();
-    _edit(() => r.time = t.hour * 60 + t.minute);
+    _edit(() => r.time = t);
   }
 
   Widget _hint(BuildContext context, Hint h) => Container(
@@ -1103,3 +1089,22 @@ void showAddSheet(BuildContext context, Exercise e) => showModalBottomSheet<void
     },
   ),
 );
+
+/// Выбор времени суток, 24 часа. Возвращает минуты от полуночи.
+Future<int?> pickClock(BuildContext context, int m, String help) async {
+  final t = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+    helpText: help,
+    cancelText: 'Отмена',
+    confirmText: 'Готово',
+    hourLabelText: 'Часы',
+    minuteLabelText: 'Минуты',
+    errorInvalidText: 'Проверьте время',
+    builder: (c, w) => MediaQuery(
+      data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+      child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: w!),
+    ),
+  );
+  return t == null ? null : t.hour * 60 + t.minute;
+}

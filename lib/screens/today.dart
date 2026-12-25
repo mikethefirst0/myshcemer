@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
+import '../host.dart';
 import '../palette.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
@@ -10,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'exercise.dart';
 import 'player.dart';
+import 'reminders.dart';
 import 'routines.dart';
 import 'settings.dart';
 import 'shell.dart';
@@ -555,6 +557,15 @@ class _QuickScreenState extends State<QuickScreen> {
           ),
         ),
         Bullet(tips[widget.ctx]!, icon: Icons.info_outline, color: context.cs.primary),
+        if (widget.ctx == 'desk' && Host.android)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => go(context, const RemindersScreen()),
+              icon: const Icon(Icons.notifications_none),
+              label: const Text('Напоминать о перерывах'),
+            ),
+          ),
       ],
     );
   }

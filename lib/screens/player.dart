@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../host.dart';
 import '../palette.dart';
 import '../data/content.dart';
 import '../logic/models.dart';
@@ -27,6 +28,9 @@ class Player extends StatefulWidget {
   /// Свой комплекс, дозы которого меняются по отзывам.
   final Routine? routine;
   const Player({super.key, required this.items, required this.title, required this.kind, this.routine});
+
+  /// Часы таймера. Тесты подставляют свои.
+  static DateTime Function() now = DateTime.now;
   @override
   State<Player> createState() => _PlayerState();
 }
@@ -38,6 +42,9 @@ class _PlayerState extends State<Player> {
   DateTime? _end;
   int _left = 0, _total = 1;
   bool _lead = false;
+
+  /// Таймер запущен человеком: дальше стороны, отдых и подходы этого упражнения идут сами.
+  bool _auto = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
   final _started = DateTime.now();
@@ -48,35 +55,77 @@ class _PlayerState extends State<Player> {
 
   PlanItem get it => widget.items[_i];
   bool get timed => it.ex.dose.sec;
+  bool get _hands => _auto && timed && Store.I.chain;
+  String get _sideName => _side == 0 ? 'Левая сторона' : 'Правая сторона';
+
+  void _say(String s) {
+    if (Store.I.voice) Host.say(s);
+  }
+
+  void _announce() {
+    final d = it.ex.dose;
+    _say(
+      '${it.ex.name}. ${plural(it.sets, 'подход', 'подхода', 'подходов')}, '
+      '${timed ? plural(it.target, 'секунда', 'секунды', 'секунд') : plural(it.target, 'раз', 'раза', 'раз')}'
+      '${!timed && d.hold > 0 ? ', держать ${plural(d.hold, 'секунду', 'секунды', 'секунд')}' : ''}'
+      '${it.sides == 2 ? ' на каждую сторону' : ''}',
+    );
+  }
+
+  Future<void> _toggleVoice() async {
+    final s = Store.I;
+    if (s.voice) {
+      s.voice = false;
+      Host.hush();
+    } else {
+      if (!await Host.voice()) {
+        if (mounted) toast(context, noVoice);
+        return;
+      }
+      s.voice = true;
+      _announce();
+    }
+    s.changed();
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
     _kg = it.kg;
+    _announce();
     WakelockPlus.enable().catchError((_) {});
   }
 
   @override
   void dispose() {
     _tick.stop();
+    Host.hush();
     WakelockPlus.disable().catchError((_) {});
     super.dispose();
   }
 
   void _count(int s, VoidCallback done, [int? total]) {
     _tick.stop();
-    _end = DateTime.now().add(Duration(seconds: s));
+    _end = Player.now().add(Duration(seconds: s));
     _left = s;
     _total = total ?? s;
     _tick.start(() {
-      final l = (_end!.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+      final l = (_end!.difference(Player.now()).inMilliseconds / 1000).ceil();
       if (l <= 0) {
         _tick.stop();
         _end = null;
         HapticFeedback.heavyImpact();
-        SystemSound.play(SystemSoundType.alert);
+        if (!Store.I.beeps) {
+        } else if (Host.android) {
+          Host.beep(true);
+        } else {
+          SystemSound.play(SystemSoundType.alert);
+        }
         done();
       } else if (l != _left) {
+        if (Store.I.beeps && l <= 3) Host.beep();
+        if (_s == _S.work && !_lead && _total >= 30 && l == _total ~/ 2) _say('Половина');
         setState(() => _left = l);
       }
     });
@@ -84,8 +133,15 @@ class _PlayerState extends State<Player> {
   }
 
   void _startWork() {
+    _auto = true;
+    _begin();
+  }
+
+  /// Отсчёт перед подходом. На смену стороны времени больше: нужно перелечь или развернуться.
+  void _begin() {
     _lead = true;
-    _count(5, () {
+    _say([if (_side == 0 && _set > 1) 'Подход $_set', if (it.sides == 2) _sideName, 'Приготовьтесь'].join('. '));
+    _count(_side == 1 ? 8 : 5, () {
       _lead = false;
       _count(it.target, _finishSet);
     });
@@ -97,26 +153,36 @@ class _PlayerState extends State<Player> {
     _lead = false;
   });
 
+  void _reset() {
+    _auto = false;
+    Host.hush();
+    _cancelTimer();
+  }
+
   void _finishSet() {
     HapticFeedback.mediumImpact();
     _cancelTimer();
+    var more = false;
     setState(() {
       if (it.sides == 2 && _side == 0) {
         _side = 1;
+        more = true;
         return;
       }
       _side = 0;
       if (_set >= it.sets) {
         _s = _S.rate;
+        _say('Упражнение сделано');
+      } else if (it.rest <= 0) {
+        _set++;
+        more = true;
       } else {
-        if (it.rest <= 0) {
-          _set++;
-          return;
-        }
         _s = _S.rest;
+        _say('Отдых, ${plural(it.rest, 'секунда', 'секунды', 'секунд')}');
         _count(it.rest, _afterRest);
       }
     });
+    if (more) _next();
   }
 
   void _afterRest() {
@@ -125,6 +191,13 @@ class _PlayerState extends State<Player> {
       _set++;
       _s = _S.work;
     });
+    _next();
+  }
+
+  /// Следующий отрезок того же упражнения. Если таймер уже запускали, он стартует сам.
+  void _next() {
+    if (_hands) return _begin();
+    _say([if (_side == 0) 'Подход $_set', if (it.sides == 2) _sideName].join('. '));
   }
 
   void _rate(String f) {
@@ -148,11 +221,14 @@ class _PlayerState extends State<Player> {
       _side = 0;
       _kg = it.kg;
       _s = _S.work;
+      _auto = false;
     });
+    _announce();
   }
 
   void _finish() {
     _tick.stop();
+    Host.hush();
     if (_done.isEmpty) {
       Navigator.pop(context);
       return;
@@ -199,7 +275,15 @@ class _PlayerState extends State<Player> {
           : stageBar(
               leading: IconButton(tooltip: 'Закончить', onPressed: _exit, icon: const Icon(Icons.close)),
               title: '${_i + 1} из ${widget.items.length}',
-              actions: [if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить'))],
+              actions: [
+                if (Host.android)
+                  IconButton(
+                    tooltip: Store.I.voice ? 'Выключить голос' : 'Включить голос',
+                    onPressed: _toggleVoice,
+                    icon: Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
+                  ),
+                if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить')),
+              ],
               bottom: Segments(widget.items.length, _i),
             ),
       body: FadeThrough(
@@ -343,7 +427,7 @@ class _PlayerState extends State<Player> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(onPressed: _cancelTimer, child: const Text('Сбросить')),
+                      child: OutlinedButton(onPressed: _reset, child: const Text('Сбросить')),
                     ),
                     const SizedBox(width: 10),
                     Expanded(

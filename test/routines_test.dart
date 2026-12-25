@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:opora/palette.dart';
 import 'package:opora/screens/catalog.dart';
 import 'package:opora/screens/exercise.dart';
 import 'package:opora/screens/player.dart';
+import 'package:opora/screens/reminders.dart';
 import 'package:opora/screens/routines.dart';
 import 'package:opora/screens/settings.dart';
 import 'package:opora/screens/week.dart';
@@ -165,6 +167,38 @@ void main() {
       expect(clock(425), '07:05');
       expect(s.reminders.single.containsKey('done'), isFalse);
       expect(Routine.fromJson(jsonDecode(jsonEncode(r.toJson()))).time, 425);
+    });
+
+    test('перерывы и повторная проверка попадают в расписание и в копию', () {
+      final s = fresh();
+      s.breaks
+        ..on = true
+        ..every = 60
+        ..from = 9 * 60
+        ..to = 12 * 60;
+      expect(s.reminders.map((e) => e['t']), [600, 660, 720]);
+      expect(s.reminders.every((e) => e['id'] == '@desk' && e['x'] == 60 && !e.containsKey('q')), isTrue);
+      s.workouts.add(Workout(DateTime.now(), 'Прогулка', 'walk', 600, 10, []));
+      expect(s.reminders.first['q'], greaterThan(DateTime.now().millisecondsSinceEpoch));
+      s.breaks.days.clear();
+      expect(s.reminders, isEmpty);
+      s
+        ..breaks.on = false
+        ..retest = true;
+      expect(s.reminders, isEmpty);
+      final day = DateTime.now().subtract(const Duration(days: 3));
+      s.tests.add(TestResult(c.tests.values.firstWhere((t) => t.quick).id, day, 1, 1, false));
+      final due = DateTime(day.year, day.month, day.day + 28);
+      expect(s.reminders.single, containsPair('on', '${due.year}-${due.month}-${due.day}'));
+      expect(s.reminders.single['id'], '@test');
+      s.breaks
+        ..on = true
+        ..every = 90
+        ..days = {6};
+      final copy = Store(c)..importJson(jsonEncode(s.toJson()));
+      expect((copy.breaks.on, copy.breaks.every, copy.retest), (true, 90, true));
+      expect(copy.breaks.days, {6});
+      expect((Store(c)..importJson(jsonEncode((s.toJson()..remove('breaks'))))).breaks.every, 45);
     });
 
     test('подсказки чинят то, о чём говорят', () {
@@ -371,6 +405,139 @@ void main() {
       expect(find.text('Напомним в 19:00'), findsOneWidget);
       await shot(t, 'remind_$tag');
       await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('без рук: таймер сам ведёт стороны, отдых и подходы, голос называет каждый шаг', (t) async {
+    size(t, 360, 740, 1.4);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    Player.now = () => t.binding.clock.now();
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('opora/host'), (c) async {
+      if (c.method == 'say' || c.method == 'beep') calls.add('${c.method} ${c.arguments}');
+      return c.method == 'voice' ? true : null;
+    });
+    try {
+      final s = fresh()..voice = true;
+      final e = c.exercises.values.firstWhere((e) => e.dose.sec && e.dose.two && s.planner.allowed(e));
+      final r = s.addRoutine('Бок', [RoutineItem(e.id, 2, 30, 10)]);
+      final it = s.planner.plan(r).single;
+      await open(t, RoutineScreen(r));
+      await t.tap(find.text('Начать'));
+      await settle(t);
+      expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
+      await shot(t, 'voice_idle');
+      await t.tap(find.text('Таймер'));
+      await settle(t, 2);
+      await shot(t, 'voice_lead');
+      for (var i = 0; i < 1200 && find.text('Как прошло?').evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+        if (i == 60) await shot(t, 'voice_work');
+      }
+      expect(find.text('Как прошло?'), findsOneWidget);
+      final say = [
+        for (final x in calls)
+          if (x.startsWith('say ')) x.substring(4),
+      ];
+      final half = it.target >= 30 ? ['Половина'] : <String>[];
+      expect(say, [
+        '${e.name}. 2 подхода, ${plural(it.target, 'секунда', 'секунды', 'секунд')} на каждую сторону',
+        'Левая сторона. Приготовьтесь',
+        ...half,
+        'Правая сторона. Приготовьтесь',
+        ...half,
+        'Отдых, ${plural(it.rest, 'секунда', 'секунды', 'секунд')}',
+        'Подход 2. Левая сторона. Приготовьтесь',
+        ...half,
+        'Правая сторона. Приготовьтесь',
+        ...half,
+        'Упражнение сделано',
+      ]);
+      // Девять отрезков: четыре отсчёта, четыре удержания и отдых. В каждом три коротких и длинный.
+      expect(calls.where((x) => x == 'beep true').length, 9);
+      expect(calls.where((x) => x == 'beep false').length, 27);
+      // «Сбросить» выключает автопереход: после отдыха таймер сам не стартует.
+      s.beeps = false;
+      calls.clear();
+      await open(t, RoutineScreen(r));
+      await t.tap(find.text('Начать'));
+      await settle(t);
+      await t.tap(find.text('Таймер'));
+      await settle(t, 2);
+      await t.tap(find.text('Сбросить'));
+      await settle(t);
+      await t.tap(find.text('Готово'));
+      await settle(t);
+      await t.tap(find.text('Готово'));
+      await settle(t);
+      await t.tap(find.text('Продолжить'));
+      await settle(t);
+      expect(find.text('Таймер'), findsOneWidget);
+      expect(calls.where((x) => x.startsWith('beep')), isEmpty);
+      await t.pumpWidget(const SizedBox());
+    } finally {
+      Player.now = DateTime.now;
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  for (final (w, h, k) in [(360.0, 740.0, 1.0), (360.0, 740.0, 1.4), (1280.0, 800.0, 1.0)]) {
+    testWidgets('напоминания и настройки тренировки: ${w.toInt()} × $k', (t) async {
+      size(t, w, h, k);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('opora/host'),
+        (c) async => c.method == 'askNotify' || c.method == 'voice' ? true : null,
+      );
+      try {
+        final s = fresh()..theme = k == 1.4 ? 'dark' : 'light';
+        final tag = '${w.toInt()}_$k';
+        final r = s.addRoutine('Осанка и шея', s.planner.build(goals[2], 20).map(routineItem).toList());
+        r
+          ..days = {1, 3, 5}
+          ..time = 19 * 60;
+        await open(t, const RemindersScreen());
+        await shot(t, 'rem0_$tag');
+        await t.tap(find.text('Перерывы от сидения'));
+        await settle(t);
+        expect(s.breaks.on, isTrue);
+        expect(find.textContaining('первое в 09:45'), findsOneWidget);
+        await shot(t, 'rem1_$tag');
+        await t.tap(find.text('1 час'));
+        await settle(t);
+        expect(s.reminders.where((e) => e['id'] == '@desk').length, 9);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -520));
+        await settle(t);
+        await shot(t, 'rem2_$tag');
+        await t.dragUntilVisible(
+          find.text('Напомнить о повторной проверке'),
+          find.byType(Scrollable).first,
+          const Offset(0, -200),
+        );
+        await settle(t);
+        await t.tap(find.text('Напомнить о повторной проверке'));
+        await settle(t);
+        expect(s.retest, isTrue);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
+        await settle(t);
+        await shot(t, 'rem3_$tag');
+        expect(find.text('Осанка и шея'), findsOneWidget);
+        await open(t, const SettingsScreen());
+        await t.dragUntilVisible(find.text('Без рук'), find.byType(Scrollable).first, const Offset(0, -200));
+        await settle(t);
+        await t.ensureVisible(find.text('Голосовые подсказки'));
+        await settle(t);
+        await t.tap(find.text('Голосовые подсказки'));
+        await settle(t);
+        expect(s.voice, isTrue);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -160));
+        await settle(t);
+        await shot(t, 'set_train_$tag');
+        expect(find.textContaining('Перерыв каждые 60 мин'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   }
 

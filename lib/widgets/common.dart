@@ -702,7 +702,7 @@ PreferredSizeWidget stageBar({
     child: AppBar(
       leading: leading,
       automaticallyImplyLeading: false,
-      title: Text(title),
+      title: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(title)),
       actions: actions,
       actionsPadding: const EdgeInsets.only(right: 6),
       bottom: bottom,

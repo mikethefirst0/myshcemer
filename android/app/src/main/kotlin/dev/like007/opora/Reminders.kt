@@ -23,6 +23,7 @@ class ReminderReceiver : BroadcastReceiver() {
  */
 object Reminders {
     private const val CHANNEL = "routines"
+    private const val BREAKS = "breaks"
     private const val LATE = 2 * 3600_000L
 
     private fun prefs(c: Context) = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
@@ -61,17 +62,20 @@ object Reminders {
         var best: Long? = null
         for (n in 0 until list.length()) {
             val r = list.getJSONObject(n)
-            for (shift in 0..7) {
+            // on: разовое напоминание на дату «год-месяц-день», иначе по дням недели.
+            val on = r.optString("on")
+            for (shift in 0..if (on.isEmpty()) 7 else 0) {
                 val t = Calendar.getInstance().apply {
                     timeInMillis = now
-                    add(Calendar.DAY_OF_YEAR, shift)
+                    if (on.isEmpty()) add(Calendar.DAY_OF_YEAR, shift)
+                    else on.split("-").let { set(it[0].toInt(), it[1].toInt() - 1, it[2].toInt()) }
                     set(Calendar.HOUR_OF_DAY, r.getInt("t") / 60)
                     set(Calendar.MINUTE, r.getInt("t") % 60)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
                 }
                 val at = t.timeInMillis
-                if (at > now && has(r.getJSONArray("d"), weekday(t))) {
+                if (at > now && (on.isNotEmpty() || has(r.getJSONArray("d"), weekday(t)))) {
                     if (best == null || at < best) best = at
                     break
                 }
@@ -89,11 +93,20 @@ object Reminders {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Напоминания о комплексах", NotificationManager.IMPORTANCE_DEFAULT)
             )
+            nm.createNotificationChannel(
+                NotificationChannel(BREAKS, "Перерывы от сидения", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
         for (n in 0 until list.length()) {
             val r = list.getJSONObject(n)
-            if (r.getInt("t") != minute || !has(r.getJSONArray("d"), weekday(t)) || r.optString("done") == today) continue
+            val on = r.optString("on")
+            val day = if (on.isEmpty()) has(r.getJSONArray("d"), weekday(t)) else on == today
+            if (r.getInt("t") != minute || !day || r.optString("done") == today) continue
+            // x: через сколько минут напоминание теряет смысл. q: до этого момента молчать, человек только что двигался.
+            val x = r.optLong("x") * 60_000
+            if (x > 0 && System.currentTimeMillis() - at > x || r.optLong("q") > at) continue
             val id = r.getString("id")
+            val channel = if (id == "@desk") BREAKS else CHANNEL
             val open = Intent(c, HostActivity::class.java)
                 .setAction("open:$id")
                 .putExtra("routine", id)
@@ -102,7 +115,8 @@ object Reminders {
                 c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             @Suppress("DEPRECATION")
-            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CHANNEL) else Notification.Builder(c)
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel) else Notification.Builder(c)
+            if (x > 0 && Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(x)
             nm.notify(
                 id.hashCode(),
                 b.setSmallIcon(R.drawable.ic_stat)

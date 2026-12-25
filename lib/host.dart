@@ -9,10 +9,31 @@ const appNames = {'sys': '', 'ru': 'Мышцемер', 'myo': 'MyoScout', 'muscl
 String get systemName => PlatformDispatcher.instance.locale.languageCode == 'ru' ? 'Мышцемер' : 'MyoScout';
 String nameOf(String id) => id == 'sys' ? systemName : appNames[id] ?? systemName;
 
+const noVoice = 'В телефоне нет русского голоса. Добавьте его в настройках синтеза речи.';
+
 /// Связь с Android: подпись под иконкой и цвет обоев.
 class Host {
   static const _ch = MethodChannel('opora/host');
   static bool get android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<T?> _call<T>(String m, [Object? a]) async {
+    if (!android) return null;
+    try {
+      return await _ch.invokeMethod<T>(m, a);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Произносит подсказку, обрывая предыдущую.
+  static void say(String text) => _call<void>('say', text);
+
+  /// Сигнал таймера: короткий в отсчёте, длинный в конце.
+  static void beep([bool long = false]) => _call<void>('beep', long);
+  static void hush() => _call<void>('hush');
+
+  /// Есть ли в телефоне русский голос.
+  static Future<bool> voice() async => await _call<bool>('voice') ?? false;
 
   static Future<bool> setName(String id) async {
     if (!android) return true;

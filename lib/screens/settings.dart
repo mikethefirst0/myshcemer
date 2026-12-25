@@ -12,6 +12,7 @@ import '../palette.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'onboarding.dart';
+import 'reminders.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -65,6 +66,53 @@ class SettingsScreen extends StatelessWidget {
                 s.changed();
               },
             ),
+            const H('Тренировка'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  if (Host.android)
+                    _switch(context, 'Голосовые подсказки', 'Называет упражнение, сторону и отдых', s.voice, (v) async {
+                      if (v && !await Host.voice()) {
+                        if (context.mounted) toast(context, noVoice);
+                        return;
+                      }
+                      if (v) Host.say('Голос включён');
+                      s.voice = v;
+                      s.changed();
+                    }),
+                  _switch(context, 'Сигналы таймера', 'Три коротких перед концом и длинный в конце', s.beeps, (v) {
+                    s.beeps = v;
+                    s.changed();
+                  }),
+                  _switch(
+                    context,
+                    'Без рук',
+                    'После запуска таймера стороны, отдых и подходы упражнения идут сами',
+                    s.chain,
+                    (v) {
+                      s.chain = v;
+                      s.changed();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            if (Host.android) ...[
+              const H('Напоминания'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: _row(
+                  context,
+                  'Перерывы от сидения и проверка мышц',
+                  [
+                    s.breaks.on ? 'Перерыв каждые ${s.breaks.every} мин' : 'Перерывы выключены',
+                    if (s.retest) 'повторная проверка',
+                  ].join(', '),
+                  () => go(context, const RemindersScreen()),
+                ),
+              ),
+            ],
             const H('Название приложения'),
             Pick(
               options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
@@ -144,13 +192,23 @@ class SettingsScreen extends StatelessWidget {
               ),
             TextButton(
               onPressed: () =>
-                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.3.0'),
+                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.4.0'),
               child: const Text('Лицензии компонентов'),
             ),
           ],
         );
       },
     ),
+  );
+
+  Widget _switch(BuildContext c, String t, String s, bool v, ValueChanged<bool> f) => SwitchListTile(
+    title: Text(t, style: c.tt.titleSmall),
+    subtitle: Text(s, style: c.tt.bodySmall),
+    value: v,
+    onChanged: (x) {
+      tick();
+      f(x);
+    },
   );
 
   Widget _row(BuildContext c, String t, String s, VoidCallback f) => ListTile(
