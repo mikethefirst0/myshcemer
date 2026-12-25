@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../data/content.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
@@ -37,11 +39,11 @@ class _TestRunState extends State<TestRun> {
   MuscleTest get t => Content.I.tests[widget.queue[_i]]!;
 
   void _next() => setState(() {
-        _i++;
-        _l = _r = null;
-        _pain = false;
-        _busy.clear();
-      });
+    _i++;
+    _l = _r = null;
+    _pain = false;
+    _busy.clear();
+  });
 
   void _save() {
     final r = TestResult(t.id, DateTime.now(), _l, _r, _pain);
@@ -51,13 +53,13 @@ class _TestRunState extends State<TestRun> {
   }
 
   Widget _measure(String? side, double? v, ValueChanged<double?> f) => _Measure(
-        key: ValueKey('$_i$side'),
-        t: t,
-        side: side,
-        value: v,
-        onChanged: f,
-        onBusy: (b) => setState(() => b ? _busy.add(side ?? '') : _busy.remove(side ?? '')),
-      );
+    key: ValueKey('$_i$side'),
+    t: t,
+    side: side,
+    value: v,
+    onChanged: f,
+    onBusy: (b) => setState(() => b ? _busy.add(side ?? '') : _busy.remove(side ?? '')),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -65,30 +67,30 @@ class _TestRunState extends State<TestRun> {
     final two = t.sides == 2;
     final ready = _pain || (_l != null && (!two || _r != null));
     final last = _i == widget.queue.length - 1;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.queue.length == 1 ? 'Тест' : 'Тест ${_i + 1} из ${widget.queue.length}'),
-        actions: [
-          if (widget.queue.length > 1)
-            TextButton(onPressed: _busy.isNotEmpty ? null : _next, child: const Text('Пропустить')),
-        ],
-        bottom: widget.queue.length == 1
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: LinearProgressIndicator(value: _i / widget.queue.length, minHeight: 4)),
-      ),
-      body: PageBody(key: ValueKey(_i), children: [
-        AnimView(t.anim, label: t.name, height: context.wide ? 340 : 250),
-        const SizedBox(height: 16),
+    return StagePage(
+      listKey: ValueKey(_i),
+      title: widget.queue.length == 1 ? 'Тест' : 'Тест ${_i + 1} из ${widget.queue.length}',
+      actions: [
+        if (widget.queue.length > 1)
+          TextButton(onPressed: _busy.isNotEmpty ? null : _next, child: const Text('Пропустить')),
+      ],
+      bottom: widget.queue.length == 1 ? null : Segments(widget.queue.length, _i),
+      stage: AnimView(t.anim, label: t.name, height: context.wide ? 360 : 290),
+      children: [
         Text(t.name, style: context.tt.headlineMedium),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final m in t.muscles)
-            Tag(Content.I.mName(m),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final m in t.muscles)
+              Tag(
+                Content.I.mName(m),
                 color: m == t.muscles.first ? context.cs.primaryContainer : null,
-                fg: m == t.muscles.first ? context.cs.onPrimaryContainer : null),
-        ]),
+                fg: m == t.muscles.first ? context.cs.onPrimaryContainer : null,
+              ),
+          ],
+        ),
         const H('Как делать'),
         for (var i = 0; i < t.steps.length; i++) StepRow(i + 1, t.steps[i]),
         const H('Когда попытка не считается'),
@@ -111,22 +113,30 @@ class _TestRunState extends State<TestRun> {
         ),
         const SizedBox(height: 4),
         FilledButton(
-            onPressed: ready && _busy.isEmpty ? _save : null, child: Text(last ? 'Сохранить' : 'Сохранить и дальше')),
+          onPressed: ready && _busy.isEmpty ? _save : null,
+          child: Text(last ? 'Сохранить' : 'Сохранить и дальше'),
+        ),
         const H('О точности'),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Tag(t.conf),
-          const SizedBox(width: 10),
-          Expanded(child: Text('${confText[t.conf]}.', style: context.tt.bodySmall)),
-        ]),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Tag(t.conf),
+            const SizedBox(width: 10),
+            Expanded(child: Text('${confText[t.conf]}.', style: context.tt.bodySmall)),
+          ],
+        ),
         const SizedBox(height: 8),
         if (t.note != null) Text(t.note!, style: context.tt.bodySmall),
         if (thresholds(t, Store.I.profile).$2)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('Для вашего возраста проверенной нормы нет, порог приблизительный.', style: context.tt.bodySmall),
+            child: Text(
+              'Для вашего возраста проверенной нормы нет, порог приблизительный.',
+              style: context.tt.bodySmall,
+            ),
           ),
         RefLink(t.src),
-      ]),
+      ],
     );
   }
 }
@@ -137,8 +147,14 @@ class _Measure extends StatefulWidget {
   final double? value;
   final ValueChanged<double?> onChanged;
   final ValueChanged<bool> onBusy;
-  const _Measure(
-      {super.key, required this.t, required this.side, required this.value, required this.onChanged, required this.onBusy});
+  const _Measure({
+    super.key,
+    required this.t,
+    required this.side,
+    required this.value,
+    required this.onChanged,
+    required this.onBusy,
+  });
   @override
   State<_Measure> createState() => _MeasureState();
 }
@@ -201,94 +217,129 @@ class _MeasureState extends State<_Measure> {
     final Widget body;
     switch (t.metric) {
       case 'scale':
-        body = Column(children: [
-          for (var i = 3; i >= 0; i--)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: v == i ? context.cs.primaryContainer : context.cs.surface,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+        body = Column(
+          children: [
+            for (var i = 3; i >= 0; i--)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: v == i ? context.cs.primaryContainer : context.cs.surface,
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => widget.onChanged(i.toDouble()),
-                  child: Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: Row(children: [
-                      Icon(v == i ? Icons.radio_button_checked : Icons.radio_button_off,
-                          size: 21, color: v == i ? context.cs.primary : context.cs.onSurfaceVariant),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(scaleNames[i], style: context.tt.bodyMedium)),
-                    ]),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => widget.onChanged(i.toDouble()),
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Row(
+                        children: [
+                          Icon(
+                            v == i ? Icons.radio_button_checked : Icons.radio_button_off,
+                            size: 21,
+                            color: v == i ? context.cs.primary : context.cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(scaleNames[i], style: context.tt.bodyMedium)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ]);
+          ],
+        );
       case 'cm':
-        body = Column(children: [
-          Text(v == null ? 'Сдвиньте ползунок' : '${fmt(v)} см', style: v == null ? context.tt.bodyMedium : big),
-          Slider(value: math.min(20, v ?? 0), max: 20, divisions: 40, onChanged: widget.onChanged),
-        ]);
+        body = Column(
+          children: [
+            Text(v == null ? 'Сдвиньте ползунок' : '${fmt(v)} см', style: v == null ? context.tt.bodyMedium : big),
+            Slider(value: math.min(20, v ?? 0), max: 20, divisions: 40, onChanged: widget.onChanged),
+          ],
+        );
       case 'sec':
-        body = Column(children: [
-          Text(running ? (_lead > 0 ? 'Приготовьтесь: $_lead' : '${_now.floor()} с') : '${fmt(v ?? 0)} с',
-              style: big?.copyWith(fontSize: running && _lead > 0 ? 26 : 40)),
-          const SizedBox(height: 12),
-          Row(children: [
-            if (!running) ...[
-              round(Icons.remove, 'Меньше', v == null || v == 0 ? null : () => _add(-1)),
-              const SizedBox(width: 8)
-            ],
-            Expanded(
-              child: running
-                  ? FilledButton(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: context.cs.secondary, foregroundColor: context.cs.onSecondary),
-                      onPressed: _lead > 0 ? null : _stop,
-                      child: const Text('Стоп'))
-                  : OutlinedButton(onPressed: _start, child: Text(v == null ? 'Секундомер' : 'Заново')),
-            ),
-            if (!running) ...[const SizedBox(width: 8), round(Icons.add, 'Больше', () => _add(1))],
-          ]),
-        ]);
-      default:
-        body = Column(children: [
-          if (_half) ...[
+        body = Column(
+          children: [
             Text(
+              running ? (_lead > 0 ? 'Приготовьтесь: $_lead' : '${_now.floor()} с') : '${fmt(v ?? 0)} с',
+              style: big?.copyWith(fontSize: running && _lead > 0 ? 26 : 40),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (!running) ...[
+                  round(Icons.remove, 'Меньше', v == null || v == 0 ? null : () => _add(-1)),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: running
+                      ? FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: context.cs.secondary,
+                            foregroundColor: context.cs.onSecondary,
+                          ),
+                          onPressed: _lead > 0 ? null : _stop,
+                          child: const Text('Стоп'),
+                        )
+                      : OutlinedButton(onPressed: _start, child: Text(v == null ? 'Секундомер' : 'Заново')),
+                ),
+                if (!running) ...[const SizedBox(width: 8), round(Icons.add, 'Больше', () => _add(1))],
+              ],
+            ),
+          ],
+        );
+      default:
+        body = Column(
+          children: [
+            if (_half) ...[
+              Text(
                 running
                     ? (_lead > 0 ? 'Приготовьтесь: $_lead' : 'Осталось ${math.max(0, 30 - _now.floor())} с')
                     : 'Считайте повторы за 30 секунд',
-                style: context.tt.titleMedium),
-            const SizedBox(height: 8),
+                style: context.tt.titleMedium,
+              ),
+              const SizedBox(height: 8),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                round(Icons.remove, 'Меньше', v == null || v == 0 ? null : () => _add(-1)),
+                SizedBox(
+                  width: 130,
+                  child: Column(
+                    children: [
+                      Text(fmt(v ?? 0), style: big),
+                      Text('раз', style: context.tt.bodySmall),
+                    ],
+                  ),
+                ),
+                round(Icons.add, 'Больше', () => _add(1)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_half && !running)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(onPressed: _start, child: const Text('Запустить таймер')),
+              )
+            else if (v == null)
+              TextButton(onPressed: () => widget.onChanged(0), child: const Text('Ни одного повтора')),
           ],
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            round(Icons.remove, 'Меньше', v == null || v == 0 ? null : () => _add(-1)),
-            SizedBox(
-                width: 130,
-                child: Column(children: [
-                  Text(fmt(v ?? 0), style: big),
-                  Text('раз', style: context.tt.bodySmall),
-                ])),
-            round(Icons.add, 'Больше', () => _add(1)),
-          ]),
-          const SizedBox(height: 10),
-          if (_half && !running)
-            SizedBox(width: double.infinity, child: OutlinedButton(onPressed: _start, child: const Text('Запустить таймер')))
-          else if (v == null)
-            TextButton(onPressed: () => widget.onChanged(0), child: const Text('Ни одного повтора')),
-        ]);
+        );
     }
     return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (widget.side != null) ...[
-          Row(children: [
-            Expanded(child: Text(widget.side!, style: context.tt.titleMedium)),
-            if (v != null && !running) Icon(Icons.check_circle, color: context.cs.primary, size: 20),
-          ]),
-          const SizedBox(height: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.side != null) ...[
+            Row(
+              children: [
+                Expanded(child: Text(widget.side!, style: context.tt.titleMedium)),
+                if (v != null && !running) Icon(Icons.check_circle, color: context.cs.primary, size: 20),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          body,
         ],
-        body,
-      ]),
+      ),
     );
   }
 }
@@ -303,32 +354,37 @@ class _Summary extends StatelessWidget {
     final pain = done.where((r) => r.pain).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Итог проверки'), automaticallyImplyLeading: false),
-      body: PageBody(children: [
-        Text(
+      body: PageBody(
+        children: [
+          Text(
             done.isEmpty
                 ? 'Тесты пропущены'
                 : plural(done.length, 'тест сохранён', 'теста сохранено', 'тестов сохранено'),
-            style: context.tt.headlineMedium),
-        const SizedBox(height: 14),
-        if (pain.isNotEmpty)
-          Warn([
-            for (final r in pain)
-              '${c.tests[r.test]!.name}: движение вызвало боль. Мышца исключена из плана до нового теста.',
-            'Если боль держится больше недели или мешает спать, покажитесь врачу.',
-          ]),
-        if (weak.isNotEmpty) ...[
-          Text('План возьмёт в работу:', style: context.tt.bodyLarge),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final m in weak.take(10)) Tag(c.mName(m), onTap: () => go(context, MuscleScreen(m))),
-          ]),
-        ] else if (done.isNotEmpty)
-          Text('Слабых звеньев среди проверенных мышц нет. План будет общим.', style: context.tt.bodyLarge),
-        const SizedBox(height: 16),
-        for (final r in done) TestResultCard(r),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Готово')),
-      ]),
+            style: context.tt.headlineMedium,
+          ),
+          const SizedBox(height: 14),
+          if (pain.isNotEmpty)
+            Warn([
+              for (final r in pain)
+                '${c.tests[r.test]!.name}: движение вызвало боль. Мышца исключена из плана до нового теста.',
+              'Если боль держится больше недели или мешает спать, покажитесь врачу.',
+            ]),
+          if (weak.isNotEmpty) ...[
+            Text('План возьмёт в работу:', style: context.tt.bodyLarge),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final m in weak.take(10)) Tag(c.mName(m), onTap: () => go(context, MuscleScreen(m)))],
+            ),
+          ] else if (done.isNotEmpty)
+            Text('Слабых звеньев среди проверенных мышц нет. План будет общим.', style: context.tt.bodyLarge),
+          const SizedBox(height: 16),
+          for (final r in done) TestResultCard(r),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Готово')),
+        ],
+      ),
     );
   }
 }
@@ -342,27 +398,33 @@ class TestResultCard extends StatelessWidget {
     Status st(double? v) => r.pain
         ? Status.pain
         : v == null
-            ? Status.none
-            : statusOf(scoreValue(t, v, Store.I.profile));
+        ? Status.none
+        : statusOf(scoreValue(t, v, Store.I.profile));
     Widget side(String? n, double? v) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
-            Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
-            const SizedBox(width: 8),
-            StatusLabel(st(v)),
-          ]),
-        );
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
+          Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
+          const SizedBox(width: 8),
+          StatusLabel(st(v)),
+        ],
+      ),
+    );
     return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t.name, style: context.tt.titleSmall),
-        if (t.sides == 2) ...[side('Лево', r.l), side('Право', r.r)] else side(null, r.l),
-        if (isAsymmetric(t, r))
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('Заметная разница сторон. Перепроверьте через день.', style: context.tt.bodySmall),
-          ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.name, style: context.tt.titleSmall),
+          if (t.sides == 2) ...[side('Лево', r.l), side('Право', r.r)] else side(null, r.l),
+          if (isAsymmetric(t, r))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Заметная разница сторон. Перепроверьте через день.', style: context.tt.bodySmall),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -378,12 +440,15 @@ class RefLink extends StatelessWidget {
       onTap: () => openUrl(context, r.url),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(children: [
-          Icon(Icons.open_in_new, size: 17, color: context.cs.primary),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text('${r.title}, ${r.year}', style: context.tt.labelMedium?.copyWith(color: context.cs.primary))),
-        ]),
+        child: Row(
+          children: [
+            Icon(Icons.open_in_new, size: 17, color: context.cs.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('${r.title}, ${r.year}', style: context.tt.labelMedium?.copyWith(color: context.cs.primary)),
+            ),
+          ],
+        ),
       ),
     );
   }

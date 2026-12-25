@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,8 @@ Future<void> tapText(WidgetTester t, String s) async {
   await t.tap(find.text(s).hitTestable().first);
   await settle(t);
 }
+
+final page = find.byWidgetPredicate((w) => w is ScrollView && w.scrollDirection == Axis.vertical);
 
 void main() {
   setUpAll(() async {
@@ -57,9 +60,9 @@ void main() {
     await tapText(t, 'Дальше');
     await tapText(t, 'Начать');
     expect(Store.I.onboarded, isTrue);
-    expect(find.text('Проверьте мышцы'), findsOneWidget);
+    expect(find.text('Тренировка дня'), findsOneWidget);
 
-    for (final x in ['Тест', 'Упражнения', 'Прогресс', 'Знания', 'Сегодня']) {
+    for (final x in ['Тест', 'Каталог', 'Прогресс', 'Знания', 'Сегодня']) {
       await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(x)));
       await settle(t);
     }
@@ -79,7 +82,7 @@ void main() {
     }
     expect(Store.I.workouts.single.kind, 'program');
     await tapText(t, 'Готово');
-    await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+    await t.drag(page.first, const Offset(0, 3000));
     await settle(t);
     expect(find.text('Следующая тренировка'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
@@ -91,12 +94,17 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       Store.I = Store(Content.I);
       Future<void> show(Widget x) async {
-        await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: KeyedSubtree(key: UniqueKey(), child: x)));
+        await t.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: KeyedSubtree(key: UniqueKey(), child: x),
+          ),
+        );
         await t.pump(const Duration(milliseconds: 50));
         for (var i = 0; i < 12; i++) {
           final s = find.byType(Scrollable).evaluate().length;
           if (s == 0) break;
-          await t.drag(find.byType(ListView).first, const Offset(0, -600), warnIfMissed: false);
+          await t.drag(page.first, const Offset(0, -600), warnIfMissed: false);
           await t.pump(const Duration(milliseconds: 20));
         }
         final e = t.takeException();

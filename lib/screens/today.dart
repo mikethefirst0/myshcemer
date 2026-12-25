@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/content.dart';
+import '../anim/figure.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/store.dart';
@@ -12,9 +14,9 @@ import 'shell.dart';
 import 'test_run.dart';
 
 List<String> quickQueue() => [
-      for (final t in Content.I.tests.values)
-        if (t.quick) t.id,
-    ];
+  for (final t in Content.I.tests.values)
+    if (t.quick) t.id,
+];
 
 /// Старт за четверть часа: по одному тесту на каждую большую зону.
 const expressQueue = ['t_dnf', 't_lowtrap', 't_pec', 't_tva', 't_gmax', 'f_chair', 't_gastroc'];
@@ -36,135 +38,138 @@ class TodayScreen extends StatelessWidget {
     final ph = phaseOf(s.week);
     final sec = items.fold(0, (a, i) => a + i.seconds);
     final kcal = items.fold(0.0, (a, i) => a + i.kcal(s.profile.weight));
-    final q = quickQueue();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Сегодня'),
-        actions: [
-          IconButton(
-              tooltip: 'Настройки',
-              onPressed: () => go(context, const SettingsScreen()),
-              icon: const Icon(Icons.settings_outlined)),
-          const SizedBox(width: 6),
+    return StagePage(
+      title: 'Сегодня',
+      actions: [
+        IconButton(
+          tooltip: 'Настройки',
+          onPressed: () => go(context, const SettingsScreen()),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+        const SizedBox(width: 6),
+      ],
+      stage: _Hero(
+        items: items,
+        title: s.doneToday ? 'Следующая тренировка' : 'Тренировка дня',
+        sub: 'Неделя ${s.week}. ${ph.name}',
+        meta: [
+          Meta(Icons.schedule, '${(sec / 60).round()} мин'),
+          Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
+          Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
         ],
+        button: s.doneToday
+            ? OutlinedButton(onPressed: () => _start(context, items), child: const Text('Сделать ещё одну'))
+            : FilledButton.icon(
+                onPressed: () => _start(context, items),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Начать тренировку'),
+              ),
       ),
-      body: PageBody(children: [
+      children: [
         if (s.saveFailed)
           const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+        if (s.lastScreening != null) _WeekStrip(s),
+        if (s.doneToday)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Сегодня силовая уже сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.',
+              style: context.tt.bodyMedium,
+            ),
+          ),
         if (s.lastScreening == null)
           _call(
-              context,
-              'Проверьте мышцы',
-              'После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.',
-              q)
+            context,
+            'Проверьте мышцы',
+            'После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.',
+          )
         else if (s.retestDue)
-          _call(context, 'Пора проверить прогресс',
-              'С прошлой проверки прошло четыре недели. План перестроится по новым результатам.', q),
-        H(s.doneToday ? 'Следующая тренировка' : 'Тренировка на сегодня'),
+          _call(
+            context,
+            'Пора проверить прогресс',
+            'С прошлой проверки прошло четыре недели. План перестроится по новым результатам.',
+          ),
+        if (s.lastScreening == null) _WeekStrip(s),
+        const H('Что внутри'),
+        Text(ph.about, style: context.tt.bodyMedium),
+        const SizedBox(height: 12),
         AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Неделя ${s.week}. ${ph.name}', style: context.tt.titleMedium),
-                const SizedBox(height: 4),
-                Text(ph.about, style: context.tt.bodySmall),
-                const SizedBox(height: 12),
-                Wrap(spacing: 16, runSpacing: 8, children: [
-                  Meta(Icons.schedule, '${(sec / 60).round()} мин'),
-                  Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
-                  Meta(Icons.check_circle_outline, 'За неделю ${s.weekProgramDone} из ${s.profile.days}'),
-                ]),
-                if (s.doneToday) ...[
-                  const SizedBox(height: 10),
-                  Text('Сегодня силовая уже сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.',
-                      style: context.tt.bodySmall),
-                ],
-              ]),
-            ),
-            if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                    'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.'),
-              ),
-            for (final i in items) PlanRow(i),
-            if (items.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: s.doneToday
-                      ? OutlinedButton(onPressed: () => _start(context, items), child: const Text('Сделать ещё одну'))
-                      : FilledButton.icon(
-                          onPressed: () => _start(context, items),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Начать тренировку')),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.',
+                  ),
                 ),
-              ),
-          ]),
+              for (final i in items) PlanRow(i),
+            ],
+          ),
         ),
         const H('Короткие подборки'),
-        for (final (ctx, name, text, icon, m) in const [
-          ('desk', 'За рабочим столом', 'Сидя и рядом со стулом', Icons.chair_alt_outlined, 5),
-          ('bus', 'В транспорте', 'Незаметно, сидя или стоя', Icons.directions_bus_outlined, 5),
-          ('walk', 'На ходу', 'Упражнения внутри прогулки', Icons.directions_walk, 10),
-        ])
-          AppCard(
-            onTap: () => go(context, QuickScreen(ctx, name, m)),
-            child: Row(children: [
-              Icon(icon, size: 28, color: context.cs.primary),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: context.tt.titleMedium),
-                  Text('$text, $m мин', style: context.tt.bodySmall),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: context.cs.onSurfaceVariant),
-            ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (ctx, name, text, m) in const [
+                ('desk', 'За рабочим столом', 'Сидя и рядом со стулом', 5),
+                ('bus', 'В транспорте', 'Незаметно, сидя или стоя', 5),
+                ('walk', 'На ходу', 'Упражнения внутри прогулки', 10),
+              ])
+                _QuickTile(ctx, name, text, m),
+            ],
           ),
+        ),
         const H('Ходьба и бег'),
         AppCard(
           onTap: () => showWalkSheet(context),
-          child: Row(children: [
-            Icon(Icons.add_circle_outline, size: 28, color: context.cs.primary),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Записать прогулку или пробежку', style: context.tt.titleMedium),
-                Text(_walkText(s), style: context.tt.bodySmall),
-              ]),
-            ),
-          ]),
+          child: Row(
+            children: [
+              const IconBox(Icons.directions_run),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Записать прогулку или пробежку', style: context.tt.titleMedium),
+                    Text(_walkText(s), style: context.tt.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         if (weak.isNotEmpty) ...[
           H('На что нацелен план', action: 'Карта мышц', onAction: () => Shell.of(context).tab(1)),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final m in weak.take(8)) Tag(Content.I.mName(m), onTap: () => go(context, MuscleScreen(m))),
-          ]),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in weak.take(8)) Tag(Content.I.mName(m), onTap: () => go(context, MuscleScreen(m))),
+            ],
+          ),
         ],
-      ]),
+      ],
     );
   }
 
-  Widget _call(BuildContext context, String title, String text, List<String> q) => AppCard(
-        color: context.cs.primaryContainer,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: context.tt.titleLarge),
-          const SizedBox(height: 6),
-          Text(text, style: context.tt.bodyMedium),
-          const SizedBox(height: 14),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            FilledButton(
-                onPressed: () => go(context, const TestRun(expressQueue)),
-                child: Text('Короткая, ${minutesOf(expressQueue)} мин')),
-            OutlinedButton(
-                onPressed: () => go(context, TestRun(q)), child: Text('Полная, ${minutesOf(q)} мин')),
-          ]),
-        ]),
-      );
+  Widget _call(BuildContext context, String title, String text) => AppCard(
+    color: context.cs.primaryContainer,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: context.tt.titleLarge),
+        const SizedBox(height: 6),
+        Text(text, style: context.tt.bodyMedium),
+        const SizedBox(height: 14),
+        const CheckButtons(),
+      ],
+    ),
+  );
 
   static String _walkText(Store s) {
     final w = s.thisWeek.where((w) => w.kind == 'walk').fold(0, (a, w) => a + w.seconds) ~/ 60;
@@ -177,28 +182,265 @@ class TodayScreen extends StatelessWidget {
       go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program'));
 }
 
+/// Сцена дня: упражнения тренировки листаются пальцем.
+class _Hero extends StatefulWidget {
+  final List<PlanItem> items;
+  final String title, sub;
+  final List<Widget> meta;
+  final Widget button;
+  const _Hero({required this.items, required this.title, required this.sub, required this.meta, required this.button});
+  @override
+  State<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends State<_Hero> {
+  final _pc = PageController();
+  int _p = 0;
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.items.length, p = _p.clamp(0, n == 0 ? 0 : n - 1);
+    return Narrow(
+      max: 820,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.sub, style: context.tt.bodySmall),
+                const SizedBox(height: 2),
+                Text(widget.title, style: context.tt.headlineMedium),
+                if (n > 0) ...[const SizedBox(height: 10), Wrap(spacing: 14, runSpacing: 6, children: widget.meta)],
+              ],
+            ),
+          ),
+          if (n > 0) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: context.wide ? 340 : 250,
+              child: PageView.builder(
+                controller: _pc,
+                itemCount: n,
+                onPageChanged: (i) => setState(() => _p = i),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: () => go(context, ExerciseScreen(widget.items[i].ex.id)),
+                  child: AnimView(
+                    widget.items[i].ex.anim,
+                    label: widget.items[i].ex.name,
+                    height: 250,
+                    controls: false,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
+                children: [
+                  Text(
+                    widget.items[p].ex.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: context.tt.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: i == p ? 18 : 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i == p ? Stage.cream : const Color(0xFF3A727D),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 18), child: widget.button),
+          ] else
+            const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+/// Семь дней текущей недели.
+class _WeekStrip extends StatelessWidget {
+  final Store s;
+  const _WeekStrip(this.s);
+  @override
+  Widget build(BuildContext context) {
+    final mo = s.monday, today = Store.day(DateTime.now());
+    final prog = {
+      for (final w in s.thisWeek)
+        if (w.kind == 'program') Store.day(w.date),
+    };
+    final any = {for (final w in s.thisWeek) Store.day(w.date)};
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('За неделю ${s.weekProgramDone} из ${s.profile.days}', style: context.tt.titleMedium),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(child: _day(context, DateTime(mo.year, mo.month, mo.day + i), i, today, prog, any)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _day(BuildContext c, DateTime d, int i, DateTime today, Set<DateTime> prog, Set<DateTime> any) {
+    final p = prog.contains(d), a = any.contains(d);
+    return Column(
+      children: [
+        Text(
+          const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i],
+          style: c.tt.bodySmall?.copyWith(
+            color: d == today ? c.cs.onSurface : null,
+            fontWeight: d == today ? FontWeight.w600 : null,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: p
+                ? c.cs.primary
+                : a
+                ? c.cs.primaryContainer
+                : c.cs.surfaceContainerHigh.withValues(alpha: .6),
+            border: d == today ? Border.all(color: c.cs.secondary, width: 2) : null,
+          ),
+          child: p
+              ? Icon(Icons.check_rounded, size: 20, color: c.cs.onPrimary)
+              : FittedBox(child: Text('${d.day}', style: c.tt.labelMedium)),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickTile extends StatelessWidget {
+  final String ctx, name, text;
+  final int m;
+  const _QuickTile(this.ctx, this.name, this.text, this.m);
+  @override
+  Widget build(BuildContext context) {
+    final l = Store.I.planner.quick(ctx, m, DateTime.now().day);
+    return Container(
+      width: 196,
+      margin: const EdgeInsets.only(right: 12),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: () => go(context, QuickScreen(ctx, name, m)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (l.isNotEmpty) AnimThumb(l.first.ex.anim, width: double.infinity, size: 132, radius: 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(text, maxLines: 2, style: context.tt.bodySmall),
+                  const SizedBox(height: 6),
+                  Meta(Icons.schedule, '$m мин'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Две проверки на выбор: короткая и полная.
+class CheckButtons extends StatelessWidget {
+  const CheckButtons({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final q = quickQueue();
+    Widget label(String a, int m) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          Text(a),
+          Text('$m мин', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton(
+            onPressed: () => go(context, const TestRun(expressQueue)),
+            child: label('Короткая', minutesOf(expressQueue)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(onPressed: () => go(context, TestRun(q)), child: label('Полная', minutesOf(q))),
+        ),
+      ],
+    );
+  }
+}
+
 class PlanRow extends StatelessWidget {
   final PlanItem i;
   const PlanRow(this.i, {super.key});
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: () => go(context, ExerciseScreen(i.ex.id)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-          child: Row(children: [
-            AnimThumb(i.ex.anim, size: 64),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    onTap: () => go(context, ExerciseScreen(i.ex.id)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      child: Row(
+        children: [
+          AnimThumb(i.ex.anim, size: 72),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(i.ex.name, style: context.tt.titleSmall),
                 const SizedBox(height: 2),
                 Text(i.doseText, style: context.tt.labelMedium),
                 Text(i.why, style: context.tt.bodySmall),
-              ]),
+              ],
             ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class QuickScreen extends StatefulWidget {
@@ -222,37 +464,55 @@ class _QuickScreenState extends State<QuickScreen> {
   @override
   Widget build(BuildContext context) {
     final items = Store.I.planner.quick(widget.ctx, _m, _seed);
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
-      body: PageBody(children: [
-        Bullet(tips[widget.ctx]!, icon: Icons.info_outline, color: context.cs.primary),
-        const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-            child: Pick(
+    return StagePage(
+      title: widget.name,
+      stage: items.isEmpty
+          ? const SizedBox()
+          : AnimView(
+              items.first.ex.anim,
+              label: items.first.ex.name,
+              height: context.wide ? 340 : 250,
+              controls: false,
+            ),
+      bottomBar: items.isEmpty
+          ? null
+          : BottomPanel(
+              child: FilledButton.icon(
+                onPressed: () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Начать'),
+              ),
+            ),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Pick(
                 options: const {3: '3 мин', 5: '5 мин', 10: '10 мин'},
                 value: _m,
-                onChanged: (v) => setState(() => _m = v)),
-          ),
-          IconButton.outlined(
-              tooltip: 'Другие упражнения', onPressed: () => setState(() => _seed++), icon: const Icon(Icons.refresh)),
-        ]),
+                onChanged: (v) => setState(() => _m = v),
+              ),
+            ),
+            IconButton.outlined(
+              tooltip: 'Другие упражнения',
+              onPressed: () => setState(() => _seed++),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         AppCard(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: [
-            if (items.isEmpty)
-              const Padding(padding: EdgeInsets.all(16), child: Text('По вашим ограничениям ничего не нашлось.')),
-            for (final i in items) PlanRow(i),
-          ]),
-        ),
-        if (items.isNotEmpty)
-          FilledButton.icon(
-            onPressed: () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Начать'),
+          child: Column(
+            children: [
+              if (items.isEmpty)
+                const Padding(padding: EdgeInsets.all(16), child: Text('По вашим ограничениям ничего не нашлось.')),
+              for (final i in items) PlanRow(i),
+            ],
           ),
-      ]),
+        ),
+        Bullet(tips[widget.ctx]!, icon: Icons.info_outline, color: context.cs.primary),
+      ],
     );
   }
 }
@@ -273,32 +533,42 @@ void showWalkSheet(BuildContext context) {
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 620),
-    builder: (c) => StatefulBuilder(builder: (c, set) {
-      final kcal = walkKinds[kind]! * Store.I.profile.weight * min / 60;
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('Ходьба или бег', style: c.tt.titleLarge),
-            const SizedBox(height: 14),
-            Pick(options: {for (final k in walkKinds.keys) k: k}, value: kind, onChanged: (v) => set(() => kind = v)),
-            const SizedBox(height: 14),
-            Text('${min.round()} мин, примерно ${kcalRange(kcal)}', style: c.tt.titleMedium),
-            Slider(value: min, min: 5, max: 180, divisions: 35, onChanged: (v) => set(() => min = v)),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  Store.I.addWorkout(Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, []));
-                  Navigator.pop(c);
-                  toast(context, 'Записано');
-                },
-                child: const Text('Записать'),
-              ),
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) {
+        final kcal = walkKinds[kind]! * Store.I.profile.weight * min / 60;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Ходьба или бег', style: c.tt.titleLarge),
+                const SizedBox(height: 14),
+                Pick(
+                  options: {for (final k in walkKinds.keys) k: k},
+                  value: kind,
+                  onChanged: (v) => set(() => kind = v),
+                ),
+                const SizedBox(height: 14),
+                Text('${min.round()} мин, примерно ${kcalRange(kcal)}', style: c.tt.titleMedium),
+                Slider(value: min, min: 5, max: 180, divisions: 35, onChanged: (v) => set(() => min = v)),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      Store.I.addWorkout(Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, []));
+                      Navigator.pop(c);
+                      toast(context, 'Записано');
+                    },
+                    child: const Text('Записать'),
+                  ),
+                ),
+              ],
             ),
-          ]),
-        ),
-      );
-    }),
+          ),
+        );
+      },
+    ),
   );
 }

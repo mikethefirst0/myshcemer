@@ -1,17 +1,18 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Собственный движок анимации: шарнирная фигура, у которой заданы опорные
 /// точки (таз, кисти, стопы), а колени и локти вычисляются обратной кинематикой.
 /// Единицы — сантиметры, пол на y = 0, ось y направлена вверх.
 class Stage {
-  static const bg = Color(0xFF1D2B33);
+  static const bg = Color(0xFF103C46);
   static const cream = Color(0xFFF4F2ED);
-  static const far = Color(0xFFB4BBB8);
-  static const cloth = Color(0xFFD5D2C6);
+  static const far = Color(0xFFA6BABA);
+  static const cloth = Color(0xFFD3D6CB);
   static const muscle = Color(0xFFFF7A3D);
-  static const prop = Color(0xFF7F97A0);
-  static const band = Color(0xFF59C3A7);
+  static const prop = Color(0xFF7FA3AA);
+  static const band = Color(0xFF5FD0B2);
 }
 
 class FigureFrame {
@@ -32,19 +33,19 @@ class FigureSpec {
   FigureSpec(this.id, this.view, this.highlight, this.props, this.frames, this.cam);
 
   factory FigureSpec.fromJson(String id, Map<String, dynamic> j) => FigureSpec(
-        id,
-        j['v'] as String,
-        (j['hl'] as List).cast<String>(),
-        (j['props'] as List).cast<Map<String, dynamic>>(),
-        [
-          for (final f in j['k'] as List)
-            FigureFrame(f['m'] as int, f['h'] as int, {
-              for (final e in (f['v'] as Map<String, dynamic>).entries)
-                e.key: [for (final n in e.value as List) (n as num).toDouble()],
-            }),
-        ],
-        j['cam'] == null ? null : [for (final n in j['cam'] as List) (n as num).toDouble()],
-      );
+    id,
+    j['v'] as String,
+    (j['hl'] as List).cast<String>(),
+    (j['props'] as List).cast<Map<String, dynamic>>(),
+    [
+      for (final f in j['k'] as List)
+        FigureFrame(f['m'] as int, f['h'] as int, {
+          for (final e in (f['v'] as Map<String, dynamic>).entries)
+            e.key: [for (final n in e.value as List) (n as num).toDouble()],
+        }),
+    ],
+    j['cam'] == null ? null : [for (final n in j['cam'] as List) (n as num).toDouble()],
+  );
 
   /// Поза в момент времени t (мс) с плавным разгоном и торможением.
   Map<String, List<double>> at(int ms) {
@@ -59,10 +60,7 @@ class FigureSpec {
         final k = Curves.easeInOutSine.transform(t / next.move);
         return {
           for (final key in cur.v.keys)
-            key: [
-              for (var n = 0; n < cur.v[key]!.length; n++)
-                cur.v[key]![n] + (next.v[key]![n] - cur.v[key]![n]) * k,
-            ],
+            key: [for (var n = 0; n < cur.v[key]!.length; n++) cur.v[key]![n] + (next.v[key]![n] - cur.v[key]![n]) * k],
         };
       }
       t -= next.move;
@@ -185,19 +183,19 @@ class Joints {
   }
 
   Offset named(String s) => switch (s) {
-        'rh' => rw,
-        'lh' => lw,
-        'rk' => rk,
-        'lk' => lk,
-        'ra' => ra,
-        'la' => la,
-        're' => re,
-        'le' => le,
-        'rs' => rs,
-        'ls' => ls,
-        'head' => head,
-        _ => pelvis,
-      };
+    'rh' => rw,
+    'lh' => lw,
+    'rk' => rk,
+    'lk' => lk,
+    'ra' => ra,
+    'la' => la,
+    're' => re,
+    'le' => le,
+    'rs' => rs,
+    'ls' => ls,
+    'head' => head,
+    _ => pelvis,
+  };
 
   List<Offset> get all => [pelvis, neck, rs, ls, re, le, rw, lw, rk, lk, ra, la];
 }
@@ -300,8 +298,7 @@ class FigurePainter extends CustomPainter {
   void _footShape(Canvas c, Offset a, double ang, Color col, bool front, int side) {
     if (front) {
       final o = _rot(const Offset(0, -4), ang);
-      final p = Path()
-        ..addOval(Rect.fromCenter(center: a + o + Offset(side * 1.5, 0), width: 10.5, height: 10));
+      final p = Path()..addOval(Rect.fromCenter(center: a + o + Offset(side * 1.5, 0), width: 10.5, height: 10));
       _shape(c, p, col);
       return;
     }
@@ -348,11 +345,19 @@ class FigurePainter extends CustomPainter {
     final skull = j.head;
     _shape(c, _taper(j.headBase, skull - _dir(j.headA) * 6, 5, 4.6), Stage.cream);
     // корпус
-    final torso = _spine(j.pelvis, j.mid, j.neck - _dir(j.t) * 4,
-        front ? const [11.5, 10.8, 12.5, 15.5, 13] : const [9.2, 8.2, 9.8, 10.6, 6.4]);
+    final torso = _spine(
+      j.pelvis,
+      j.mid,
+      j.neck - _dir(j.t) * 4,
+      front ? const [11.5, 10.8, 12.5, 15.5, 13] : const [9.2, 8.2, 9.8, 10.6, 6.4],
+    );
     _shape(c, torso, Stage.cream);
-    final hipCloth = _spine(j.pelvis - _dir(j.t) * 1, j.pelvis + _dir(j.t) * 4,
-        j.pelvis + _dir(j.t) * 9, front ? const [11.8, 11.4] : const [9.4, 8.8]);
+    final hipCloth = _spine(
+      j.pelvis - _dir(j.t) * 1,
+      j.pelvis + _dir(j.t) * 4,
+      j.pelvis + _dir(j.t) * 9,
+      front ? const [11.8, 11.4] : const [9.4, 8.8],
+    );
     _shape(c, hipCloth, Stage.cloth);
     // голова
     _head(c, skull, j.headA, front);
@@ -485,8 +490,12 @@ class FigurePainter extends CustomPainter {
         case 'foot':
           front
               ? blob(a - up * 5 - fwd * 2, a - up * 5 + fwd * 2, 2.4, 2.4)
-              : blob(a + _rot(const Offset(-1, -5.6), r ? j.rf : j.lf),
-                  a + _rot(const Offset(10, -5.6), r ? j.rf : j.lf), 1.5, 1.5);
+              : blob(
+                  a + _rot(const Offset(-1, -5.6), r ? j.rf : j.lf),
+                  a + _rot(const Offset(10, -5.6), r ? j.rf : j.lf),
+                  1.5,
+                  1.5,
+                );
         case 'abs':
           if (front) {
             if (r) blob(tor(.28, 0), tor(.7, 0), 5, 5.4);
@@ -496,13 +505,9 @@ class FigurePainter extends CustomPainter {
         case 'deepcore':
           if (r) blob(tor(.22, front ? 0 : 1), tor(.4, front ? 0 : 1), front ? 8.4 : 6, front ? 8.6 : 6.2);
         case 'obl':
-          front
-              ? blob(tor(.3, sg * 7.4), tor(.62, sg * 9.4), 3, 3.2)
-              : blob(tor(.24, 1), tor(.6, 2), 4, 4.6);
+          front ? blob(tor(.3, sg * 7.4), tor(.62, sg * 9.4), 3, 3.2) : blob(tor(.24, 1), tor(.6, 2), 4, 4.6);
         case 'ql':
-          front
-              ? blob(tor(.2, sg * 6), tor(.45, sg * 6), 2.6, 2.8)
-              : blob(tor(.2, -2.6), tor(.45, -3), 3, 3);
+          front ? blob(tor(.2, sg * 6), tor(.45, sg * 6), 2.6, 2.8) : blob(tor(.2, -2.6), tor(.45, -3), 3, 3);
         case 'erector':
           if (front) {
             blob(tor(.2, sg * 3.4), tor(.8, sg * 3.6), 2.3, 2.3);
@@ -510,25 +515,15 @@ class FigurePainter extends CustomPainter {
             blob(tor(.14, -5.2), tor(.62, -6.4), 2.8, 3);
           }
         case 'midback':
-          front
-              ? blob(tor(.86, sg * 3), tor(.72, sg * 9.5), 3.2, 2.8)
-              : blob(tor(.66, -6), tor(.94, -4.4), 3.2, 3);
+          front ? blob(tor(.86, sg * 3), tor(.72, sg * 9.5), 3.2, 2.8) : blob(tor(.66, -6), tor(.94, -4.4), 3.2, 3);
         case 'lowtrap':
-          front
-              ? blob(tor(.55, sg * 2), tor(.86, sg * 9), 2.2, 2.6)
-              : blob(tor(.5, -6), tor(.82, -5.4), 2.8, 2.8);
+          front ? blob(tor(.55, sg * 2), tor(.86, sg * 9), 2.2, 2.6) : blob(tor(.5, -6), tor(.82, -5.4), 2.8, 2.8);
         case 'lat':
-          front
-              ? blob(tor(.4, sg * 8), tor(.8, sg * 12.6), 3, 3.4)
-              : blob(tor(.4, -4), tor(.82, -3.4), 3.6, 4);
+          front ? blob(tor(.4, sg * 8), tor(.8, sg * 12.6), 3, 3.4) : blob(tor(.4, -4), tor(.82, -3.4), 3.6, 4);
         case 'serr':
-          front
-              ? blob(tor(.58, sg * 11.6), tor(.76, sg * 13), 2.4, 2.4)
-              : blob(tor(.55, 2), tor(.78, 0), 3.4, 3);
+          front ? blob(tor(.58, sg * 11.6), tor(.76, sg * 13), 2.4, 2.4) : blob(tor(.55, 2), tor(.78, 0), 3.4, 3);
         case 'chest':
-          front
-              ? blob(tor(.8, sg * 4.6), tor(.88, sg * 10.6), 4.6, 3.6)
-              : blob(tor(.7, 6), tor(.92, 4), 3.6, 3);
+          front ? blob(tor(.8, sg * 4.6), tor(.88, sg * 10.6), 4.6, 3.6) : blob(tor(.7, 6), tor(.92, 4), 3.6, 3);
         case 'uptrap':
           front
               ? blob(j.neck + up * 5 + fwd * (sg * 4), sh + up * 3.4 - fwd * (sg * 3), 2, 2.6)
@@ -538,7 +533,12 @@ class FigurePainter extends CustomPainter {
         case 'neckb':
           if (r) blob(j.neck + up * 1 - fwd * 3.2, j.head - _dir(j.headA) * 4 - fwd * 5.4, 2.2, 2.2);
         case 'necks':
-          blob(j.neck + up * 1 + fwd * (front ? sg * 3 : 0), j.head - _dir(j.headA) * 9 + fwd * (front ? sg * 3.4 : 0), 1.9, 1.7);
+          blob(
+            j.neck + up * 1 + fwd * (front ? sg * 3 : 0),
+            j.head - _dir(j.headA) * 9 + fwd * (front ? sg * 3.4 : 0),
+            1.9,
+            1.7,
+          );
         case 'delt':
           blob(sh, seg(sh, e, .3, front ? 1.6 : 0), 4.6, 3.4);
         case 'cuff':
@@ -566,23 +566,43 @@ class FigurePainter extends CustomPainter {
         final x = n('x'), s = n('seat', 44);
         final back = p['front'] == 1;
         if (back) {
-          _shape(c, Path()..addRRect(RRect.fromLTRBR(x - 19, s - 3, x + 19, s + 2, const Radius.circular(2))), Stage.prop);
+          _shape(
+            c,
+            Path()..addRRect(RRect.fromLTRBR(x - 19, s - 3, x + 19, s + 2, const Radius.circular(2))),
+            Stage.prop,
+          );
           c.drawLine(Offset(x - 16, s - 3), Offset(x - 16, 1), _line);
           c.drawLine(Offset(x + 16, s - 3), Offset(x + 16, 1), _line);
         } else {
           c.drawLine(Offset(x - 16, s), Offset(x - 20, s + 46), _line);
           c.drawLine(Offset(x - 15, s), Offset(x - 17, 1), _line);
           c.drawLine(Offset(x + 20, s), Offset(x + 21, 1), _line);
-          _shape(c, Path()..addRRect(RRect.fromLTRBR(x - 18, s - 4, x + 23, s + 1, const Radius.circular(2))), Stage.prop);
+          _shape(
+            c,
+            Path()..addRRect(RRect.fromLTRBR(x - 18, s - 4, x + 23, s + 1, const Radius.circular(2))),
+            Stage.prop,
+          );
         }
       case 'wall':
         c.drawLine(Offset(n('x'), 0), Offset(n('x'), 260), _line..strokeWidth = 3);
       case 'mat':
-        _shape(c, Path()..addRRect(RRect.fromLTRBR(n('x'), -3.5, n('x') + n('w'), 0, const Radius.circular(1.6))), const Color(0xFF3F6F73));
+        _shape(
+          c,
+          Path()..addRRect(RRect.fromLTRBR(n('x'), -3.5, n('x') + n('w'), 0, const Radius.circular(1.6))),
+          const Color(0xFF33727B),
+        );
       case 'mattop':
-        _shape(c, Path()..addRRect(RRect.fromLTRBR(-34, n('y0', -6), 34, n('y1', 180), const Radius.circular(4))), const Color(0xFF2F525A));
+        _shape(
+          c,
+          Path()..addRRect(RRect.fromLTRBR(-34, n('y0', -6), 34, n('y1', 180), const Radius.circular(4))),
+          const Color(0xFF1F5661),
+        );
       case 'box':
-        _shape(c, Path()..addRRect(RRect.fromLTRBR(n('x'), 0, n('x') + n('w'), n('h'), const Radius.circular(2))), Stage.prop);
+        _shape(
+          c,
+          Path()..addRRect(RRect.fromLTRBR(n('x'), 0, n('x') + n('w'), n('h'), const Radius.circular(2))),
+          Stage.prop,
+        );
       case 'table':
         final x = n('x'), w = n('w'), h = n('h');
         _shape(c, Path()..addRRect(RRect.fromLTRBR(x, h - 4, x + w, h, const Radius.circular(1.5))), Stage.prop);
@@ -602,9 +622,19 @@ class FigurePainter extends CustomPainter {
         _shape(c, Path()..addOval(Rect.fromCircle(center: o, radius: n('r'))), Stage.band);
       case 'db':
         final o = _pt(p['at'], j) + Offset(n('dx'), n('dy', -4));
-        _shape(c, Path()..addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: o, width: 9, height: 7), const Radius.circular(2))), Stage.band);
+        _shape(
+          c,
+          Path()..addRRect(
+            RRect.fromRectAndRadius(Rect.fromCenter(center: o, width: 9, height: 7), const Radius.circular(2)),
+          ),
+          Stage.band,
+        );
       case 'towel':
-        _shape(c, Path()..addOval(Rect.fromCenter(center: Offset(n('x'), n('y')), width: n('w'), height: n('h'))), Stage.band);
+        _shape(
+          c,
+          Path()..addOval(Rect.fromCenter(center: Offset(n('x'), n('y')), width: n('w'), height: n('h'))),
+          Stage.band,
+        );
       case 'arr':
         final a = _pt(p['a'], j), b = _pt(p['b'], j);
         final d = b - a;
@@ -676,8 +706,7 @@ class FigurePainter extends CustomPainter {
         ..close();
       _fill.color = Stage.muscle.withValues(alpha: pulse);
       c.drawPath(m, _fill);
-      c.drawPath(
-          _taper(const Offset(-22, 9), Offset(26, 8), 3.4, 2.4).shift(Offset(0, a * .35)), _fill);
+      c.drawPath(_taper(const Offset(-22, 9), Offset(26, 8), 3.4, 2.4).shift(Offset(0, a * .35)), _fill);
     }
     if (spec.highlight.contains('tib')) {
       _fill.color = Stage.muscle.withValues(alpha: pulse);
@@ -704,7 +733,11 @@ class FigurePainter extends CustomPainter {
     final f2 = f1 + _dir(w + s * curl * 185) * 12;
     if (spec.props.any((p) => p['k'] == 'squeeze')) {
       final r = 12 - curl * 3;
-      _shape(c, Path()..addOval(Rect.fromCenter(center: palm + n * (s * 11) + u * 4, width: 26 + curl * 2, height: r * 2)), Stage.band);
+      _shape(
+        c,
+        Path()..addOval(Rect.fromCenter(center: palm + n * (s * 11) + u * 4, width: 26 + curl * 2, height: r * 2)),
+        Stage.band,
+      );
     }
     if (spec.props.any((p) => p['k'] == 'dbw')) {
       _shape(c, Path()..addOval(Rect.fromCircle(center: palm + n * (s * 7) + u * 3, radius: 9)), Stage.band);
@@ -738,7 +771,7 @@ class FigurePainter extends CustomPainter {
       ends.add(e);
       _shape(c, _taper(base, e, 4.3, 3.4), Stage.cream);
     }
-    if (spec.props.any((p) => p['k'] == 'ringband') ) {
+    if (spec.props.any((p) => p['k'] == 'ringband')) {
       _line
         ..color = Stage.band
         ..strokeWidth = 2.6;

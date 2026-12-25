@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import '../data/content.dart';
 import 'models.dart';
 
@@ -16,10 +17,10 @@ const statusNames = {
 Status statusOf(double score) => score < 35
     ? Status.weak
     : score < 60
-        ? Status.below
-        : score < 85
-            ? Status.ok
-            : Status.strong;
+    ? Status.below
+    : score < 85
+    ? Status.ok
+    : Status.strong;
 
 /// Пороги «слабо, средне, хорошо» с учётом пола и возраста.
 /// Второе значение: true, если для этого возраста нет проверенной нормы.
@@ -69,8 +70,8 @@ class MuscleState {
   Status get status => pain
       ? Status.pain
       : score == null
-          ? Status.none
-          : statusOf(score!);
+      ? Status.none
+      : statusOf(score!);
 }
 
 /// Разница сторон в процентах. Для шкалы 0–3 сравнение ступеней.

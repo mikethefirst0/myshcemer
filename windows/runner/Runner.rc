@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "dev.like007" "\0"
-            VALUE "FileDescription", "opora" "\0"
+            VALUE "FileDescription", "Myshcemer" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "opora" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.like007. All rights reserved." "\0"
             VALUE "OriginalFilename", "opora.exe" "\0"
-            VALUE "ProductName", "opora" "\0"
+            VALUE "ProductName", "Myshcemer" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

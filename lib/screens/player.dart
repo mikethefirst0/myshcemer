@@ -1,11 +1,18 @@
 import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../anim/figure.dart';
+import '../data/content.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
+import '../logic/scoring.dart';
 import '../logic/store.dart';
+import '../theme.dart';
 import '../widgets/anim_view.dart';
+import '../widgets/body_map.dart';
 import '../widgets/common.dart';
 import 'exercise.dart';
 import 'today.dart';
@@ -25,7 +32,7 @@ class _PlayerState extends State<Player> {
   int _i = 0, _set = 1, _side = 0;
   final _tick = Ticking();
   DateTime? _end;
-  int _left = 0;
+  int _left = 0, _total = 1;
   bool _lead = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
@@ -51,10 +58,11 @@ class _PlayerState extends State<Player> {
     super.dispose();
   }
 
-  void _count(int s, VoidCallback done) {
+  void _count(int s, VoidCallback done, [int? total]) {
     _tick.stop();
     _end = DateTime.now().add(Duration(seconds: s));
     _left = s;
+    _total = total ?? s;
     _tick.start(() {
       final l = (_end!.difference(DateTime.now()).inMilliseconds / 1000).ceil();
       if (l <= 0) {
@@ -79,10 +87,10 @@ class _PlayerState extends State<Player> {
   }
 
   void _cancelTimer() => setState(() {
-        _tick.stop();
-        _end = null;
-        _lead = false;
-      });
+    _tick.stop();
+    _end = null;
+    _lead = false;
+  });
 
   void _finishSet() {
     _cancelTimer();
@@ -156,34 +164,38 @@ class _PlayerState extends State<Player> {
       return;
     }
     final ok = await confirm(
-        context,
-        'Закончить сейчас?',
-        _done.isEmpty ? 'Ни одно упражнение не завершено, запись не сохранится.' : 'Сохраним то, что вы уже сделали.',
-        'Закончить');
+      context,
+      'Закончить сейчас?',
+      _done.isEmpty ? 'Ни одно упражнение не завершено, запись не сохранится.' : 'Сохраним то, что вы уже сделали.',
+      'Закончить',
+    );
     if (ok && mounted) _finish();
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (p, _) {
-          if (!p) _exit();
-        },
-        child: Scaffold(
-          appBar: _s == _S.done
-              ? AppBar(automaticallyImplyLeading: false, title: const Text('Итог'))
-              : AppBar(
-                  leading: IconButton(tooltip: 'Закончить', onPressed: _exit, icon: const Icon(Icons.close)),
-                  title: Text('${_i + 1} из ${widget.items.length}'),
-                  actions: [if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить'))],
-                  bottom: PreferredSize(
-                    preferredSize: const Size.fromHeight(4),
-                    child: LinearProgressIndicator(value: _i / widget.items.length, minHeight: 4),
-                  ),
-                ),
-          body: switch (_s) { _S.work => _work(), _S.rest => _rest(), _S.rate => _rateView(), _S.done => _doneView() },
-        ),
-      );
+    canPop: false,
+    onPopInvokedWithResult: (p, _) {
+      if (!p) _exit();
+    },
+    child: Scaffold(
+      backgroundColor: _s == _S.rest ? Stage.bg : null,
+      appBar: _s == _S.done
+          ? stageBar(title: 'Итог')
+          : stageBar(
+              leading: IconButton(tooltip: 'Закончить', onPressed: _exit, icon: const Icon(Icons.close)),
+              title: '${_i + 1} из ${widget.items.length}',
+              actions: [if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить'))],
+              bottom: Segments(widget.items.length, _i),
+            ),
+      body: switch (_s) {
+        _S.work => _work(),
+        _S.rest => _rest(),
+        _S.rate => _rateView(),
+        _S.done => _doneView(),
+      },
+    ),
+  );
 
   TextStyle? get _big =>
       context.tt.headlineMedium?.copyWith(fontSize: 44, fontFeatures: const [FontFeature.tabularFigures()]);
@@ -192,169 +204,318 @@ class _PlayerState extends State<Player> {
     final h = MediaQuery.sizeOf(context).height;
     final d = it.ex.dose;
     final running = _end != null;
-    return Column(children: [
-      Expanded(
-        child: PageBody(key: ValueKey('$_i'), children: [
-          AnimView(it.ex.anim, label: it.ex.name, height: (h * .38).clamp(180, 420)),
-          const SizedBox(height: 14),
-          Text(it.ex.name, style: context.tt.headlineMedium),
-          const SizedBox(height: 4),
-          Text([it.doseText, if (it.why.isNotEmpty) it.why].join('. '), style: context.tt.bodySmall),
-          const SizedBox(height: 14),
-          for (var i = 0; i < it.ex.steps.length; i++) StepRow(i + 1, it.ex.steps[i]),
-          Text('Ошибки', style: context.tt.titleSmall),
-          const SizedBox(height: 8),
-          for (final e in it.ex.errors) Bullet(e[0].toUpperCase() + e.substring(1), icon: Icons.close_rounded),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: () => go(context, ExerciseScreen(it.ex.id)), child: const Text('Подробнее')),
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            key: ValueKey('$_i'),
+            padding: EdgeInsets.zero,
+            children: [
+              StageTop(AnimView(it.ex.anim, label: it.ex.name, height: (h * .4).clamp(180, 440))),
+              for (final w in <Widget>[
+                Text(it.ex.name, style: context.tt.headlineMedium),
+                const SizedBox(height: 4),
+                Text([it.doseText, if (it.why.isNotEmpty) it.why].join('. '), style: context.tt.bodySmall),
+                const SizedBox(height: 14),
+                for (var i = 0; i < it.ex.steps.length; i++) StepRow(i + 1, it.ex.steps[i]),
+                Text('Ошибки', style: context.tt.titleSmall),
+                const SizedBox(height: 8),
+                for (final e in it.ex.errors) Bullet(e[0].toUpperCase() + e.substring(1), icon: Icons.close_rounded),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => go(context, ExerciseScreen(it.ex.id)),
+                    child: const Text('Подробнее'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Narrow(child: w),
+                ),
+            ],
           ),
-        ]),
-      ),
-      _bar(Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Подход $_set из ${it.sets}', style: context.tt.titleSmall),
-              if (it.sides == 2)
-                Text(_side == 0 ? 'Левая сторона' : 'Правая сторона',
-                    style: context.tt.bodyMedium?.copyWith(color: context.cs.secondary, fontWeight: FontWeight.w600)),
-              if (_lead) Text('Приготовьтесь', style: context.tt.bodySmall),
-              if (!timed && d.hold > 0) Text('Каждый раз держите ${d.hold} с', style: context.tt.bodySmall),
-            ]),
+        ),
+        BottomPanel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Подход $_set из ${it.sets}', style: context.tt.titleMedium),
+                        const SizedBox(height: 7),
+                        Row(
+                          children: [
+                            for (var i = 1; i <= it.sets; i++)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: i == _set ? 22 : 9,
+                                height: 9,
+                                margin: const EdgeInsets.only(right: 5),
+                                decoration: BoxDecoration(
+                                  color: i < _set
+                                      ? context.cs.primary
+                                      : i == _set
+                                      ? context.cs.secondary
+                                      : context.cs.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        if (it.sides == 2)
+                          Text(
+                            _side == 0 ? 'Левая сторона' : 'Правая сторона',
+                            style: context.tt.bodyMedium?.copyWith(
+                              color: context.cs.secondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        if (_lead) Text('Приготовьтесь', style: context.tt.bodySmall),
+                        if (!timed && d.hold > 0) Text('Каждый раз держите ${d.hold} с', style: context.tt.bodySmall),
+                      ],
+                    ),
+                  ),
+                  if (timed)
+                    Ring(
+                      value: running ? _left / _total : 1,
+                      size: 96,
+                      color: _lead
+                          ? statusColor(context, Status.below)
+                          : running
+                          ? context.cs.secondary
+                          : context.cs.surfaceContainerHighest,
+                      child: Text(_clock(running ? _left : it.target), style: _big?.copyWith(fontSize: 30)),
+                    )
+                  else
+                    Column(
+                      children: [
+                        Text('${it.target}', style: _big?.copyWith(height: 1)),
+                        Text(plural(it.target, 'раз', 'раза', 'раз').split(' ').last, style: context.tt.bodyMedium),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (timed && !running)
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _startWork,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Таймер'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedButton(onPressed: _finishSet, child: const Text('Готово')),
+                  ],
+                )
+              else if (timed)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(onPressed: _cancelTimer, child: const Text('Сбросить')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(onPressed: _finishSet, child: const Text('Готово')),
+                    ),
+                  ],
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(onPressed: _finishSet, child: const Text('Подход сделан')),
+                ),
+            ],
           ),
-          Text(timed ? _clock(running ? _left : it.target) : '${it.target}', style: _big),
-          if (!timed)
-            Padding(padding: const EdgeInsets.only(left: 6, top: 14), child: Text('раз', style: context.tt.bodyMedium)),
-        ]),
-        const SizedBox(height: 10),
-        if (timed && !running)
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                  onPressed: _startWork, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Таймер')),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: _finishSet, child: const Text('Готово')),
-          ])
-        else if (timed)
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: _cancelTimer, child: const Text('Сбросить'))),
-            const SizedBox(width: 10),
-            Expanded(child: FilledButton(onPressed: _finishSet, child: const Text('Готово'))),
-          ])
-        else
-          SizedBox(
-              width: double.infinity, child: FilledButton(onPressed: _finishSet, child: const Text('Подход сделан'))),
-      ])),
-    ]);
+        ),
+      ],
+    );
   }
 
   String _clock(int s) => s >= 60 ? '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}' : '$s с';
 
-  Widget _bar(Widget w) => Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-            color: context.cs.surfaceContainerLowest,
-            border: Border(top: BorderSide(color: context.cs.outlineVariant))),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 14), child: w)),
+  Widget _rest() => Theme(
+    data: stageTheme,
+    child: Builder(
+      builder: (context) => SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Ring(
+                  value: _left / _total,
+                  size: 232,
+                  stroke: 12,
+                  color: Stage.band,
+                  child: Column(
+                    children: [
+                      Text('Отдых', style: context.tt.titleMedium?.copyWith(color: context.cs.onSurfaceVariant)),
+                      Text(
+                        _clock(_left),
+                        style: context.tt.headlineMedium?.copyWith(
+                          fontSize: 60,
+                          height: 1.1,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AnimView(it.ex.anim, label: it.ex.name, height: 190, controls: false),
+                Text(it.ex.name, textAlign: TextAlign.center, style: context.tt.titleMedium),
+                const SizedBox(height: 2),
+                Text('Дальше подход ${_set + 1} из ${it.sets}', style: context.tt.bodySmall),
+                const SizedBox(height: 24),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Row(
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(84, 54)),
+                        onPressed: () => _count(_left + 15, _afterRest, _total + 15),
+                        child: const Text('+15 с'),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(onPressed: _afterRest, child: const Text('Продолжить')),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      );
-
-  Widget _rest() => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(children: [
-            Text('Отдых', style: context.tt.titleLarge),
-            const SizedBox(height: 8),
-            Text(_clock(_left), style: _big?.copyWith(fontSize: 72)),
-            const SizedBox(height: 8),
-            Text('Дальше подход ${_set + 1} из ${it.sets}', style: context.tt.bodyMedium),
-            const SizedBox(height: 24),
-            AnimThumb(it.ex.anim, size: 160),
-            const SizedBox(height: 24),
-            Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-              OutlinedButton(onPressed: () => _count(_left + 15, _afterRest), child: const Text('+15 с')),
-              FilledButton(onPressed: _afterRest, child: const Text('Продолжить')),
-            ]),
-          ]),
-        ),
-      );
+      ),
+    ),
+  );
 
   Widget _rateView() {
     final next = _i + 1 < widget.items.length ? widget.items[_i + 1] : null;
-    return PageBody(max: 560, children: [
-      const SizedBox(height: 12),
-      Text('Как прошло?', style: context.tt.headlineMedium),
-      const SizedBox(height: 4),
-      Text(it.ex.name, style: context.tt.bodyMedium),
-      const SizedBox(height: 16),
-      if (it.ex.eq == 'db')
-        AppCard(
-          child: Row(children: [
-            Expanded(child: Text('Вес гантели: ${fmt(_kg)} кг', style: context.tt.titleSmall)),
-            IconButton.outlined(
-                tooltip: 'Меньше',
-                onPressed: _kg > 0 ? () => setState(() => _kg -= .5) : null,
-                icon: const Icon(Icons.remove)),
-            const SizedBox(width: 6),
-            IconButton.outlined(
-                tooltip: 'Больше', onPressed: () => setState(() => _kg += .5), icon: const Icon(Icons.add)),
-          ]),
-        ),
-      for (final (f, t, s, i) in const [
-        ('easy', 'Легко', 'Мог бы сделать ещё 4 повтора и больше', Icons.trending_up),
-        ('ok', 'Нормально', 'В запасе было 2–3 повтора', Icons.check),
-        ('hard', 'Тяжело', 'Техника начала ломаться', Icons.trending_down),
-        ('pain', 'Было больно', 'Упражнение уйдёт из плана на 2 недели', Icons.warning_amber_rounded),
-      ])
-        AppCard(
-          onTap: () => _rate(f),
-          child: Row(children: [
-            Icon(i, color: f == 'pain' ? context.cs.secondary : context.cs.primary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: context.tt.titleMedium),
-                Text(s, style: context.tt.bodySmall),
-              ]),
+    return PageBody(
+      max: 560,
+      children: [
+        const SizedBox(height: 12),
+        Text('Как прошло?', style: context.tt.headlineMedium),
+        const SizedBox(height: 4),
+        Text(it.ex.name, style: context.tt.bodyMedium),
+        const SizedBox(height: 16),
+        if (it.ex.eq == 'db')
+          AppCard(
+            child: Row(
+              children: [
+                Expanded(child: Text('Вес гантели: ${fmt(_kg)} кг', style: context.tt.titleSmall)),
+                IconButton.outlined(
+                  tooltip: 'Меньше',
+                  onPressed: _kg > 0 ? () => setState(() => _kg -= .5) : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                const SizedBox(width: 6),
+                IconButton.outlined(
+                  tooltip: 'Больше',
+                  onPressed: () => setState(() => _kg += .5),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
-          ]),
-        ),
-      if (next != null) ...[const SizedBox(height: 4), Text('Дальше: ${next.ex.name}', style: context.tt.bodySmall)],
-    ]);
+          ),
+        for (final (f, t, s, i, c) in const [
+          ('easy', 'Легко', 'Мог бы сделать ещё 4 повтора и больше', Icons.keyboard_double_arrow_up, Status.strong),
+          ('ok', 'Нормально', 'В запасе было 2–3 повтора', Icons.check_rounded, Status.ok),
+          ('hard', 'Тяжело', 'Техника начала ломаться', Icons.fitness_center, Status.below),
+          ('pain', 'Было больно', 'Упражнение уйдёт из плана на 2 недели', Icons.bolt, Status.pain),
+        ])
+          AppCard(
+            onTap: () => _rate(f),
+            child: Row(
+              children: [
+                IconBox(i, color: statusColor(context, c)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t, style: context.tt.titleMedium),
+                      Text(s, style: context.tt.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (next != null) ...[const SizedBox(height: 4), Text('Дальше: ${next.ex.name}', style: context.tt.bodySmall)],
+      ],
+    );
   }
 
   Widget _doneView() {
     final w = _saved!;
-    return PageBody(max: 560, children: [
-      const SizedBox(height: 12),
-      Text('Тренировка записана', style: context.tt.headlineMedium),
-      const SizedBox(height: 14),
-      AppCard(
-        child: Wrap(spacing: 22, runSpacing: 10, children: [
-          Meta(Icons.fitness_center, plural(_done.length, 'упражнение', 'упражнения', 'упражнений')),
-          Meta(Icons.schedule, '${math.max(1, (w.seconds / 60).round())} мин'),
-          Meta(Icons.local_fire_department_outlined, kcalRange(w.kcal)),
-        ]),
-      ),
-      if (_done.any((d) => d.feedback == 'pain'))
-        const Warn([
-          'Если боль не прошла за сутки, усилилась или появились отёк и онемение, остановите программу и покажитесь врачу.'
-        ]),
-      if (_notes.isNotEmpty) ...[
-        const H('Что изменится'),
-        for (final n in _notes) Bullet(n, icon: Icons.sync_alt),
+    final ex = [for (final d in _done) Content.I.exercises[d.id]].nonNulls;
+    final main = {for (final e in ex) ...e.primary}, extra = {for (final e in ex) ...e.secondary};
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        StageTop(
+          Builder(
+            builder: (context) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+              child: Column(
+                children: [
+                  Text('Тренировка записана', textAlign: TextAlign.center, style: context.tt.headlineMedium),
+                  const SizedBox(height: 16),
+                  BodyMap(height: 300, colorOf: BodyMap.load(context, main, extra)),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Ярким выделены мышцы, которые работали больше всего',
+                    textAlign: TextAlign.center,
+                    style: context.tt.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        for (final x in <Widget>[
+          AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stat(
+                    '${_done.length}',
+                    plural(_done.length, 'упражнение', 'упражнения', 'упражнений').split(' ').last,
+                  ),
+                ),
+                Expanded(child: Stat('${math.max(1, (w.seconds / 60).round())}', 'мин')),
+                Expanded(child: Stat(kcalRange(w.kcal).replaceAll(' ккал', ''), 'ккал')),
+              ],
+            ),
+          ),
+          if (_done.any((d) => d.feedback == 'pain'))
+            const Warn([
+              'Если боль не прошла за сутки, усилилась или появились отёк и онемение, остановите программу и покажитесь врачу.',
+            ]),
+          if (_notes.isNotEmpty) ...[const H('Что изменится'), for (final n in _notes) Bullet(n, icon: Icons.sync_alt)],
+          const SizedBox(height: 10),
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Готово')),
+          const SizedBox(height: 28),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Narrow(max: 560, child: x),
+          ),
       ],
-      const SizedBox(height: 10),
-      FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Готово')),
-    ]);
+    );
   }
 }

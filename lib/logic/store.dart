@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/content.dart';
 import 'models.dart';
 import 'planner.dart';
@@ -38,18 +40,18 @@ class Store extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJson() => {
-        'v': 1,
-        'profile': profile.toJson(),
-        'onboarded': onboarded,
-        'theme': theme,
-        'start': start?.toIso8601String(),
-        'tests': [for (final t in tests) t.toJson()],
-        'workouts': [for (final w in workouts) w.toJson()],
-        'progress': {for (final e in progress.entries) e.key: e.value.toJson()},
-        'swaps': swaps,
-        'focus': focus,
-        'pinned': pinned,
-      };
+    'v': 1,
+    'profile': profile.toJson(),
+    'onboarded': onboarded,
+    'theme': theme,
+    'start': start?.toIso8601String(),
+    'tests': [for (final t in tests) t.toJson()],
+    'workouts': [for (final w in workouts) w.toJson()],
+    'progress': {for (final e in progress.entries) e.key: e.value.toJson()},
+    'swaps': swaps,
+    'focus': focus,
+    'pinned': pinned,
+  };
 
   void _read(Map<String, dynamic> j) {
     profile = Profile.fromJson(j['profile']);
@@ -146,8 +148,7 @@ class Store extends ChangeNotifier {
 
   List<Workout> get thisWeek => workouts.where((w) => !w.date.isBefore(monday)).toList();
   int get weekProgramDone => thisWeek.where((w) => w.kind == 'program').length;
-  bool get doneToday =>
-      workouts.any((w) => w.kind == 'program' && day(w.date) == day(DateTime.now()));
+  bool get doneToday => workouts.any((w) => w.kind == 'program' && day(w.date) == day(DateTime.now()));
 
   DateTime? get lastScreening {
     final q = c.tests.values.where((t) => t.quick).map((t) => t.id).toSet();
@@ -198,16 +199,22 @@ class Store extends ChangeNotifier {
 
   /// Текстовый отчёт для врача или тренера.
   String report() {
-    final b = StringBuffer('Опора: домашние тесты мышц\n')
+    final b = StringBuffer('Мышцемер: домашние тесты мышц\n')
       ..writeln('${profile.male ? 'Мужчина' : 'Женщина'}, ${profile.age} лет, ${fmt(profile.weight)} кг')
       ..writeln('Это скрининг силы и выносливости, а не диагноз.\n');
     final l = latest.values.toList()..sort((a, b) => b.date.compareTo(a.date));
     for (final r in l) {
       final t = c.tests[r.test]!;
-      String v(double? x) => x == null ? 'нет' : t.metric == 'scale' ? '${x.round()} из 3' : '${fmt(x)} ${t.unit}';
+      String v(double? x) => x == null
+          ? 'нет'
+          : t.metric == 'scale'
+          ? '${x.round()} из 3'
+          : '${fmt(x)} ${t.unit}';
       final res = t.sides == 2 ? 'лево ${v(r.l)}, право ${v(r.r)}' : v(r.l);
-      b.writeln('${ruDate(r.date)} ${t.name} (${c.mName(t.muscles.first).toLowerCase()}): $res'
-          '${r.pain ? ', БОЛЬ' : ''}${isAsymmetric(t, r) ? ', разница сторон' : ''}');
+      b.writeln(
+        '${ruDate(r.date)} ${t.name} (${c.mName(t.muscles.first).toLowerCase()}): $res'
+        '${r.pain ? ', БОЛЬ' : ''}${isAsymmetric(t, r) ? ', разница сторон' : ''}',
+      );
     }
     final painful = workouts.expand((w) => w.items.where((i) => i.feedback == 'pain').map((i) => (w.date, i.id)));
     if (painful.isNotEmpty) {
@@ -216,15 +223,16 @@ class Store extends ChangeNotifier {
         b.writeln('${ruDate(d)} ${c.exercises[id]?.name ?? id}');
       }
     }
-    b.writeln('\nТренировок всего: ${workouts.length}, за последние 28 дней: '
-        '${workouts.where((w) => DateTime.now().difference(w.date).inDays < 28).length}');
+    b.writeln(
+      '\nТренировок всего: ${workouts.length}, за последние 28 дней: '
+      '${workouts.where((w) => DateTime.now().difference(w.date).inDays < 28).length}',
+    );
     return b.toString();
   }
 }
 
 const _mon = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-String ruDate(DateTime d) =>
-    '${d.day} ${_mon[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
+String ruDate(DateTime d) => '${d.day} ${_mon[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
 
 String plural(int n, String one, String few, String many) {
   final a = n % 100, b = n % 10;

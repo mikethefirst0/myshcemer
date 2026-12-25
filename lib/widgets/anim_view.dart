@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../anim/figure.dart';
 import '../data/content.dart';
 
@@ -10,7 +12,8 @@ class AnimView extends StatefulWidget {
   final String anim, label;
   final double height;
   final bool controls;
-  const AnimView(this.anim, {super.key, required this.label, this.height = 260, this.controls = true});
+  final double radius;
+  const AnimView(this.anim, {super.key, required this.label, this.height = 260, this.controls = true, this.radius = 0});
   @override
   State<AnimView> createState() => _AnimViewState();
 }
@@ -28,8 +31,7 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
     _t = createTicker((d) {
       if (_play) _ms.value += (d - _last).inMicroseconds / 1000 * _speed;
       _last = d;
-    })
-      ..start();
+    })..start();
   }
 
   @override
@@ -56,55 +58,75 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Анимация: ${widget.label}',
-        image: true,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            height: widget.height,
-            color: Stage.bg,
-            child: Stack(fit: StackFit.expand, children: [
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: ValueListenableBuilder(valueListenable: _ms, builder: (_, ms, _) => _Frame(widget.anim, ms.round())),
-              ),
-              if (widget.controls)
-                Positioned(
-                  right: 8,
-                  bottom: 8,
-                  child: Row(children: [
-                    _btn(_speed == 1 ? '1×' : '½×', null, 'Скорость',
-                        () => setState(() => _speed = _speed == 1 ? .5 : 1)),
-                    const SizedBox(width: 6),
-                    _btn(null, _play ? Icons.pause_rounded : Icons.play_arrow_rounded, _play ? 'Пауза' : 'Пуск',
-                        () => setState(() => _play = !_play)),
-                  ]),
-                ),
-            ]),
-          ),
-        ),
-      );
-
-  Widget _btn(String? t, IconData? i, String tip, VoidCallback f) => Tooltip(
-        message: tip,
-        child: Material(
-          color: const Color(0xCC2B3E48),
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: f,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: t != null
-                    ? Text(t, style: const TextStyle(color: Stage.cream, fontWeight: FontWeight.w600))
-                    : Icon(i, color: Stage.cream),
+    label: 'Анимация: ${widget.label}',
+    image: true,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(widget.radius),
+      child: Container(
+        height: widget.height,
+        color: Stage.bg,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              // Под кнопками оставляем полосу, чтобы они не закрывали фигуру.
+              padding: EdgeInsets.fromLTRB(0, 2, 0, widget.controls ? 52 : 6),
+              child: ValueListenableBuilder(
+                valueListenable: _ms,
+                builder: (_, ms, _) => _Frame(widget.anim, ms.round()),
               ),
             ),
+            if (widget.controls)
+              Positioned(
+                right: 14,
+                bottom: 4,
+                child: Row(
+                  children: [
+                    _btn(
+                      _speed == 1 ? '1×' : '½×',
+                      null,
+                      'Скорость',
+                      () => setState(() => _speed = _speed == 1 ? .5 : 1),
+                    ),
+                    const SizedBox(width: 6),
+                    _btn(
+                      null,
+                      _play ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      _play ? 'Пауза' : 'Пуск',
+                      () => setState(() => _play = !_play),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _btn(String? t, IconData? i, String tip, VoidCallback f) => Tooltip(
+    message: tip,
+    child: Material(
+      color: const Color(0xD91D515C),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: f,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: t != null
+                ? Text(
+                    t,
+                    style: const TextStyle(color: Stage.cream, fontWeight: FontWeight.w600),
+                  )
+                : Icon(i, color: Stage.cream),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Frame extends StatelessWidget {
@@ -116,7 +138,8 @@ class _Frame extends StatelessWidget {
     final id = anim.substring(2);
     if (anim.startsWith('f:')) {
       return RepaintBoundary(
-          child: CustomPaint(painter: FigurePainter(Content.I.figs[id]!, ms), size: Size.infinite));
+        child: CustomPaint(painter: FigurePainter(Content.I.figs[id]!, ms), size: Size.infinite),
+      );
     }
     final n = id == '3645' ? 2 : 3;
     final seq = n == 2 ? const [0, 1] : const [0, 1, 2, 1];
@@ -130,9 +153,10 @@ class _Frame extends StatelessWidget {
       }
       t -= durs[i];
     }
-    return Stack(fit: StackFit.expand, children: [
-      for (var i = 0; i < n; i++) Visibility.maintain(visible: i == f, child: _svg(id, i)),
-    ]);
+    return Stack(
+      fit: StackFit.expand,
+      children: [for (var i = 0; i < n; i++) Visibility.maintain(visible: i == f, child: _svg(id, i))],
+    );
   }
 }
 
@@ -142,7 +166,9 @@ Widget _svg(String id, int f) => SvgPicture.asset('assets/svg/${id}_$f.svg', fit
 class AnimThumb extends StatelessWidget {
   final String anim;
   final double size;
-  const AnimThumb(this.anim, {super.key, this.size = 76});
+  final double? width;
+  final double radius;
+  const AnimThumb(this.anim, {super.key, this.size = 76, this.width, this.radius = 16});
   @override
   Widget build(BuildContext context) {
     final id = anim.substring(2);
@@ -157,8 +183,14 @@ class AnimThumb extends StatelessWidget {
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Container(width: size, height: size, color: Stage.bg, padding: const EdgeInsets.all(3), child: w),
+          borderRadius: BorderRadius.circular(radius),
+          child: Container(
+            width: width ?? size,
+            height: size,
+            color: Stage.bg,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: w,
+          ),
         ),
       ),
     );

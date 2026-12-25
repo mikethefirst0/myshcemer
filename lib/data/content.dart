@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
+
 import '../anim/figure.dart';
 
 List<String> _ls(dynamic v) => v == null ? const [] : (v as List).cast<String>();
@@ -53,13 +55,13 @@ class Muscle {
   final String id, name, latin, region, fn, weak;
   final List<String> zones;
   Muscle(Map<String, dynamic> j)
-      : id = j['id'],
-        name = j['name'],
-        latin = j['lat'],
-        region = j['region'],
-        fn = j['fn'],
-        weak = j['weak'],
-        zones = _ls(j['zones']);
+    : id = j['id'],
+      name = j['name'],
+      latin = j['lat'],
+      region = j['region'],
+      fn = j['fn'],
+      weak = j['weak'],
+      zones = _ls(j['zones']);
 }
 
 class MuscleTest {
@@ -71,35 +73,40 @@ class MuscleTest {
   final String? note, norm;
   final List<double>? m, f;
   MuscleTest(Map<String, dynamic> j)
-      : id = j['id'],
-        name = j['name'],
-        metric = j['metric'],
-        conf = j['conf'],
-        anim = j['anim'],
-        src = j['src'],
-        muscles = _ls(j['muscles']),
-        steps = _ls(j['steps']),
-        errors = _ls(j['errors']),
-        sides = j['sides'],
-        minutes = (j['min'] as num).toDouble(),
-        quick = j['quick'],
-        note = j['note'],
-        norm = j['norm'],
-        m = _ld(j['m']),
-        f = _ld(j['f']);
-  String get unit => switch (metric) { 'sec' => 'с', 'cm' => 'см', 'rep' => 'раз', _ => '' };
+    : id = j['id'],
+      name = j['name'],
+      metric = j['metric'],
+      conf = j['conf'],
+      anim = j['anim'],
+      src = j['src'],
+      muscles = _ls(j['muscles']),
+      steps = _ls(j['steps']),
+      errors = _ls(j['errors']),
+      sides = j['sides'],
+      minutes = (j['min'] as num).toDouble(),
+      quick = j['quick'],
+      note = j['note'],
+      norm = j['norm'],
+      m = _ld(j['m']),
+      f = _ld(j['f']);
+  String get unit => switch (metric) {
+    'sec' => 'с',
+    'cm' => 'см',
+    'rep' => 'раз',
+    _ => '',
+  };
 }
 
 class Dose {
   final int sets, lo, hi, hold;
   final bool sec, two;
   Dose(Map<String, dynamic> j)
-      : sets = j['sets'],
-        lo = j['lo'],
-        hi = j['hi'],
-        hold = j['hold'],
-        sec = j['sec'],
-        two = j['two'];
+    : sets = j['sets'],
+      lo = j['lo'],
+      hi = j['hi'],
+      hold = j['hold'],
+      sec = j['sec'],
+      two = j['two'];
 }
 
 class Exercise {
@@ -110,34 +117,34 @@ class Exercise {
   final double met;
   final String? note;
   Exercise(Map<String, dynamic> j)
-      : id = j['id'],
-        name = j['name'],
-        eq = j['eq'],
-        type = j['type'],
-        anim = j['anim'],
-        easier = j['easier'],
-        harder = j['harder'],
-        primary = _ls(j['p']),
-        secondary = _ls(j['s']),
-        ctx = _ls(j['ctx']),
-        caut = _ls(j['caut']),
-        steps = _ls(j['steps']),
-        errors = _ls(j['errors']),
-        level = j['lvl'],
-        dose = Dose(j['dose']),
-        met = (j['met'] as num).toDouble(),
-        note = j['note'];
+    : id = j['id'],
+      name = j['name'],
+      eq = j['eq'],
+      type = j['type'],
+      anim = j['anim'],
+      easier = j['easier'],
+      harder = j['harder'],
+      primary = _ls(j['p']),
+      secondary = _ls(j['s']),
+      ctx = _ls(j['ctx']),
+      caut = _ls(j['caut']),
+      steps = _ls(j['steps']),
+      errors = _ls(j['errors']),
+      level = j['lvl'],
+      dose = Dose(j['dose']),
+      met = (j['met'] as num).toDouble(),
+      note = j['note'];
 }
 
 class LibItem {
   final String id, name, target, eq;
   final List<String> steps;
   LibItem(Map<String, dynamic> j)
-      : id = j['id'],
-        name = j['name'],
-        target = targetNames[j['target']] ?? j['target'],
-        eq = libEq[j['eq']] ?? j['eq'],
-        steps = _ls(j['steps']);
+    : id = j['id'],
+      name = j['name'],
+      target = targetNames[j['target']] ?? j['target'],
+      eq = libEq[j['eq']] ?? j['eq'],
+      steps = _ls(j['steps']);
   static const targetNames = {
     'abductors': 'Отводящие бедра',
     'abs': 'Пресс',
@@ -172,12 +179,12 @@ class LibItem {
 class Ref {
   final String id, group, title, year, url, note;
   Ref(Map<String, dynamic> j)
-      : id = j['id'],
-        group = j['group'],
-        title = j['title'],
-        year = j['year'],
-        url = j['url'],
-        note = j['note'];
+    : id = j['id'],
+      group = j['group'],
+      title = j['title'],
+      year = j['year'],
+      url = j['url'],
+      note = j['note'];
 }
 
 class Article {
@@ -185,13 +192,13 @@ class Article {
   final List<List<String>> blocks;
   final List<String> refs, focus;
   Article(Map<String, dynamic> j)
-      : id = j['id'],
-        kind = j['kind'],
-        title = j['title'],
-        sub = j['sub'],
-        blocks = [for (final b in j['b'] as List) _ls(b)],
-        refs = _ls(j['refs']),
-        focus = _ls(j['focus']);
+    : id = j['id'],
+      kind = j['kind'],
+      title = j['title'],
+      sub = j['sub'],
+      blocks = [for (final b in j['b'] as List) _ls(b)],
+      refs = _ls(j['refs']),
+      focus = _ls(j['focus']);
 }
 
 class Content {
@@ -205,31 +212,29 @@ class Content {
   final Map<String, List<(String, List<String>)>> body;
 
   Content._(Map<String, dynamic> j)
-      : muscles = {for (final m in j['muscles']) m['id'] as String: Muscle(m)},
-        tests = {for (final m in j['tests']) m['id'] as String: MuscleTest(m)},
-        exercises = {for (final m in j['exercises']) m['id'] as String: Exercise(m)},
-        figs = {
-          for (final e in (j['figs'] as Map<String, dynamic>).entries) e.key: FigureSpec.fromJson(e.key, e.value),
-        },
-        refs = {for (final m in j['refs']) m['id'] as String: Ref(m)},
-        library = [for (final m in j['library']) LibItem(m)],
-        articles = [for (final m in j['articles']) Article(m)],
-        body = {
-          for (final e in (j['body'] as Map<String, dynamic>).entries)
-            e.key: [for (final p in e.value as List) (p[0] as String, (p[1] as List).cast<String>())],
-        };
+    : muscles = {for (final m in j['muscles']) m['id'] as String: Muscle(m)},
+      tests = {for (final m in j['tests']) m['id'] as String: MuscleTest(m)},
+      exercises = {for (final m in j['exercises']) m['id'] as String: Exercise(m)},
+      figs = {for (final e in (j['figs'] as Map<String, dynamic>).entries) e.key: FigureSpec.fromJson(e.key, e.value)},
+      refs = {for (final m in j['refs']) m['id'] as String: Ref(m)},
+      library = [for (final m in j['library']) LibItem(m)],
+      articles = [for (final m in j['articles']) Article(m)],
+      body = {
+        for (final e in (j['body'] as Map<String, dynamic>).entries)
+          e.key: [for (final p in e.value as List) (p[0] as String, (p[1] as List).cast<String>())],
+      };
 
   factory Content.parse(String s) => Content._(jsonDecode(s));
   static late Content I;
   static Future<void> load() async => I = Content.parse(await rootBundle.loadString('assets/data/content.json'));
 
   List<MuscleTest> testsFor(String m) => [
-        ...tests.values.where((t) => t.muscles.first == m),
-        ...tests.values.where((t) => t.muscles.skip(1).contains(m)),
-      ];
+    ...tests.values.where((t) => t.muscles.first == m),
+    ...tests.values.where((t) => t.muscles.skip(1).contains(m)),
+  ];
   List<Exercise> exercisesFor(String m) => [
-        ...exercises.values.where((e) => e.primary.contains(m)),
-        ...exercises.values.where((e) => e.secondary.contains(m)),
-      ];
+    ...exercises.values.where((e) => e.primary.contains(m)),
+    ...exercises.values.where((e) => e.secondary.contains(m)),
+  ];
   String mName(String id) => muscles[id]!.name;
 }

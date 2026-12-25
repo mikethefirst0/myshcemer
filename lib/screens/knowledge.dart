@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/content.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
@@ -7,57 +8,88 @@ import 'exercise.dart';
 import 'settings.dart';
 import 'test_run.dart';
 
+/// Рисунок статьи: первое упражнение или тест из неё.
+String? articleAnim(Article a) {
+  for (final b in a.blocks) {
+    if (b[0] == 'x') return Content.I.exercises[b[1]]!.anim;
+    if (b[0] == 't') return Content.I.tests[b[1]]!.anim;
+  }
+  return null;
+}
+
 class KnowledgeScreen extends StatelessWidget {
   const KnowledgeScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Знания'), actions: [
-          IconButton(
-              tooltip: 'Настройки',
-              onPressed: () => go(context, const SettingsScreen()),
-              icon: const Icon(Icons.settings_outlined)),
-          const SizedBox(width: 6),
-        ]),
-        body: PageBody(children: [
-          for (final (k, n) in const [
-            ('method', 'Решить проблему'),
-            ('guide', 'Осанка, ходьба, бег'),
-            ('science', 'Как устроена программа'),
-          ]) ...[
-            H(n),
+    appBar: AppBar(
+      title: const Text('Знания'),
+      actions: [
+        IconButton(
+          tooltip: 'Настройки',
+          onPressed: () => go(context, const SettingsScreen()),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+        const SizedBox(width: 6),
+      ],
+    ),
+    body: PageBody(
+      children: [
+        for (final (k, n) in const [
+          ('method', 'Решить проблему'),
+          ('guide', 'Осанка, ходьба, бег'),
+          ('science', 'Как устроена программа'),
+        ]) ...[
+          H(n),
+          for (final a in Content.I.articles.where((a) => a.kind == k))
             AppCard(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(children: [
-                for (final a in Content.I.articles.where((a) => a.kind == k))
-                  ListTile(
-                    title: Text(a.title, style: context.tt.titleSmall),
-                    subtitle: Text(a.sub, style: context.tt.bodySmall),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => go(context, ArticleScreen(a)),
+              padding: const EdgeInsets.all(10),
+              onTap: () => go(context, ArticleScreen(a)),
+              child: Row(
+                children: [
+                  if (articleAnim(a) case final x?)
+                    AnimThumb(x, size: 84)
+                  else
+                    const Padding(padding: EdgeInsets.all(4), child: IconBox(Icons.menu_book_outlined, size: 52)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(a.title, style: context.tt.titleSmall),
+                        const SizedBox(height: 3),
+                        Text(a.sub, style: context.tt.bodySmall),
+                      ],
+                    ),
                   ),
-              ]),
+                ],
+              ),
             ),
-          ],
-          const H('Литература'),
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(children: [
+        ],
+        const H('Литература'),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
               for (final (g, n, s) in const [
                 ('ru', 'На русском', 'Учебники и клинические рекомендации'),
                 ('en', 'На английском', 'Учебники и руководства'),
                 ('ev', 'Исследования', 'На чём основаны советы и нормы'),
               ])
                 ListTile(
-                  title: Text('$n (${Content.I.refs.values.where((r) => r.group == g).length})',
-                      style: context.tt.titleSmall),
+                  title: Text(
+                    '$n (${Content.I.refs.values.where((r) => r.group == g).length})',
+                    style: context.tt.titleSmall,
+                  ),
                   subtitle: Text(s, style: context.tt.bodySmall),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => go(context, RefsScreen(g, n)),
                 ),
-            ]),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 class RefsScreen extends StatelessWidget {
@@ -65,9 +97,9 @@ class RefsScreen extends StatelessWidget {
   const RefsScreen(this.group, this.name, {super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(name)),
-        body: PageBody(children: [for (final r in Content.I.refs.values.where((r) => r.group == group)) RefCard(r)]),
-      );
+    appBar: AppBar(title: Text(name)),
+    body: PageBody(children: [for (final r in Content.I.refs.values.where((r) => r.group == group)) RefCard(r)]),
+  );
 }
 
 class RefCard extends StatelessWidget {
@@ -75,21 +107,27 @@ class RefCard extends StatelessWidget {
   const RefCard(this.r, {super.key});
   @override
   Widget build(BuildContext context) => AppCard(
-        onTap: r.url.isEmpty ? null : () => openUrl(context, r.url),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    onTap: r.url.isEmpty ? null : () => openUrl(context, r.url),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(r.title, style: context.tt.titleSmall),
               const SizedBox(height: 4),
               Text([r.year, r.note].where((x) => x.isNotEmpty).join('. '), style: context.tt.bodySmall),
-            ]),
+            ],
           ),
-          if (r.url.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            Icon(Icons.open_in_new, size: 19, color: context.cs.primary),
-          ],
-        ]),
-      );
+        ),
+        if (r.url.isNotEmpty) ...[
+          const SizedBox(width: 10),
+          Icon(Icons.open_in_new, size: 19, color: context.cs.primary),
+        ],
+      ],
+    ),
+  );
 }
 
 class ArticleScreen extends StatelessWidget {
@@ -97,54 +135,66 @@ class ArticleScreen extends StatelessWidget {
   const ArticleScreen(this.a, {super.key});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Store.I,
-        builder: (context, _) {
-          final c = Content.I, s = Store.I;
-          final on = a.focus.isNotEmpty && a.focus.every(s.focus.contains);
-          return Scaffold(
-            appBar: AppBar(title: Text(const {'method': 'Методика', 'guide': 'Совет'}[a.kind] ?? 'О программе')),
-            body: PageBody(max: 700, children: [
-              Text(a.title, style: context.tt.headlineMedium),
-              const SizedBox(height: 6),
-              Text(a.sub, style: context.tt.bodyLarge?.copyWith(color: context.cs.onSurfaceVariant)),
-              const SizedBox(height: 14),
-              if (a.focus.isNotEmpty) ...[
-                on
-                    ? OutlinedButton(onPressed: () => s.toggleFocus(a.focus), child: const Text('Убрать из программы'))
-                    : FilledButton(
-                        onPressed: () {
-                          s.toggleFocus(a.focus);
-                          toast(context, 'План учтёт эти мышцы');
-                        },
-                        child: const Text('Добавить в программу')),
-                const SizedBox(height: 14),
-              ],
-              for (final b in a.blocks)
-                switch (b[0]) {
-                  'h' => H(b[1]),
-                  'p' => Padding(
-                      padding: const EdgeInsets.only(bottom: 12), child: Text(b[1], style: context.tt.bodyLarge)),
-                  'li' => Bullet(b[1]),
-                  'w' => Warn(b.sublist(1)),
-                  't' => Column(children: [
-                      for (final id in b.skip(1))
-                        AppCard(
-                          padding: const EdgeInsets.all(10),
-                          onTap: () => go(context, TestRun([id])),
-                          child: Row(children: [
-                            AnimThumb(c.tests[id]!.anim, size: 64),
-                            const SizedBox(width: 14),
-                            Expanded(child: Text(c.tests[id]!.name, style: context.tt.titleSmall)),
-                            const Tag('Тест'),
-                          ]),
-                        ),
-                    ]),
-                  'x' => Column(children: [for (final id in b.skip(1)) ExerciseTile(c.exercises[id]!)]),
-                  _ => const SizedBox(),
-                },
-              if (a.refs.isNotEmpty) ...[const H('Источники'), for (final r in a.refs) RefCard(c.refs[r]!)],
-            ]),
-          );
-        },
+    listenable: Store.I,
+    builder: (context, _) {
+      final c = Content.I, s = Store.I;
+      final on = a.focus.isNotEmpty && a.focus.every(s.focus.contains);
+      final anim = articleAnim(a);
+      return StagePage(
+        title: const {'method': 'Методика', 'guide': 'Совет'}[a.kind] ?? 'О программе',
+        stage: anim == null
+            ? const SizedBox()
+            : AnimView(anim, label: a.title, height: context.wide ? 340 : 240, controls: false),
+        max: 700,
+        children: [
+          Text(a.title, style: context.tt.headlineMedium),
+          const SizedBox(height: 6),
+          Text(a.sub, style: context.tt.bodyLarge?.copyWith(color: context.cs.onSurfaceVariant)),
+          const SizedBox(height: 14),
+          if (a.focus.isNotEmpty) ...[
+            on
+                ? OutlinedButton(onPressed: () => s.toggleFocus(a.focus), child: const Text('Убрать из программы'))
+                : FilledButton(
+                    onPressed: () {
+                      s.toggleFocus(a.focus);
+                      toast(context, 'План учтёт эти мышцы');
+                    },
+                    child: const Text('Добавить в программу'),
+                  ),
+            const SizedBox(height: 14),
+          ],
+          for (final b in a.blocks)
+            switch (b[0]) {
+              'h' => H(b[1]),
+              'p' => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(b[1], style: context.tt.bodyLarge),
+              ),
+              'li' => Bullet(b[1]),
+              'w' => Warn(b.sublist(1)),
+              't' => Column(
+                children: [
+                  for (final id in b.skip(1))
+                    AppCard(
+                      padding: const EdgeInsets.all(10),
+                      onTap: () => go(context, TestRun([id])),
+                      child: Row(
+                        children: [
+                          AnimThumb(c.tests[id]!.anim, size: 64),
+                          const SizedBox(width: 14),
+                          Expanded(child: Text(c.tests[id]!.name, style: context.tt.titleSmall)),
+                          const Tag('Тест'),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              'x' => Column(children: [for (final id in b.skip(1)) ExerciseTile(c.exercises[id]!)]),
+              _ => const SizedBox(),
+            },
+          if (a.refs.isNotEmpty) ...[const H('Источники'), for (final r in a.refs) RefCard(c.refs[r]!)],
+        ],
       );
+    },
+  );
 }

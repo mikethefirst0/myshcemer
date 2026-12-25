@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
+
+import '../anim/figure.dart';
 import '../data/content.dart';
 import '../logic/scoring.dart';
 import '../theme.dart';
@@ -7,12 +9,12 @@ import 'common.dart';
 
 final _paths = <String, List<(String, Path)>>{};
 List<(String, Path)> _load(String side) => _paths.putIfAbsent(side, () {
-      final dx = side == 'back' ? -724.0 : 0.0;
-      return [
-        for (final (slug, ds) in Content.I.body[side]!)
-          for (final d in ds) (slug, parseSvgPathData(d).shift(Offset(dx, 0))),
-      ];
-    });
+  final dx = side == 'back' ? -724.0 : 0.0;
+  return [
+    for (final (slug, ds) in Content.I.body[side]!)
+      for (final d in ds) (slug, parseSvgPathData(d).shift(Offset(dx, 0))),
+  ];
+});
 
 /// Карта тела спереди и сзади. Нажатие возвращает мышцы выбранной зоны.
 class BodyMap extends StatelessWidget {
@@ -23,6 +25,14 @@ class BodyMap extends StatelessWidget {
 
   static List<Muscle> musclesAt(String side, String slug) =>
       Content.I.muscles.values.where((m) => m.zones.contains('${side == 'front' ? 'f' : 'b'}:$slug')).toList();
+
+  /// Основные мышцы ярче, помощники бледнее.
+  static Color? Function(List<Muscle>) load(BuildContext c, Set<String> main, Set<String> extra) =>
+      (ms) => ms.any((m) => main.contains(m.id))
+      ? Stage.muscle
+      : ms.any((m) => extra.contains(m.id))
+      ? Color.lerp(c.cs.surfaceContainerHighest, Stage.muscle, .42)
+      : null;
 
   /// Цвет по самой слабой мышце зоны.
   static Color? worst(BuildContext c, List<Muscle> ms, Map<String, MuscleState> st) {
@@ -36,14 +46,16 @@ class BodyMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Row(children: [_side(context, 'front', 'Спереди'), _side(context, 'back', 'Сзади')]),
-      );
+    height: height,
+    child: Row(children: [_side(context, 'front', 'Спереди'), _side(context, 'back', 'Сзади')]),
+  );
 
   Widget _side(BuildContext context, String side, String label) => Expanded(
-        child: Column(children: [
-          Expanded(
-            child: LayoutBuilder(builder: (_, box) {
+    child: Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, box) {
               final paths = _load(side);
               return Semantics(
                 label: 'Карта мышц, $label',
@@ -73,18 +85,23 @@ class BodyMap extends StatelessWidget {
                         },
                   child: CustomPaint(
                     size: box.biggest,
-                    painter: _MapPainter(paths, {
-                      for (final (s, _) in paths) s: colorOf(musclesAt(side, s)),
-                    }, context.cs.surfaceContainerHighest, context.cs.surfaceContainerLowest),
+                    painter: _MapPainter(
+                      paths,
+                      {for (final (s, _) in paths) s: colorOf(musclesAt(side, s))},
+                      context.cs.surfaceContainerHighest,
+                      context.cs.surfaceContainerLowest,
+                    ),
                   ),
                 ),
               );
-            }),
+            },
           ),
-          const SizedBox(height: 6),
-          Text(label, style: context.tt.bodySmall),
-        ]),
-      );
+        ),
+        const SizedBox(height: 6),
+        Text(label, style: context.tt.bodySmall),
+      ],
+    ),
+  );
 }
 
 (double, Offset) _fit(Size s) {
@@ -103,10 +120,11 @@ class _MapPainter extends CustomPainter {
     c.save();
     c.translate(o.dx, o.dy);
     c.scale(k);
-    final f = Paint(), l = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = line;
+    final f = Paint(),
+        l = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = line;
     for (final (s, p) in paths) {
       c.drawPath(p, f..color = colors[s] ?? base);
       c.drawPath(p, l);
@@ -122,9 +140,11 @@ class Legend extends StatelessWidget {
   const Legend({super.key});
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: 16,
-        runSpacing: 8,
-        alignment: WrapAlignment.center,
-        children: [for (final s in [Status.weak, Status.below, Status.ok, Status.strong, Status.pain, Status.none]) StatusLabel(s)],
-      );
+    spacing: 16,
+    runSpacing: 8,
+    alignment: WrapAlignment.center,
+    children: [
+      for (final s in [Status.weak, Status.below, Status.ok, Status.strong, Status.pain, Status.none]) StatusLabel(s),
+    ],
+  );
 }

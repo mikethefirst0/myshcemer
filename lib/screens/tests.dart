@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/content.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
@@ -20,43 +21,35 @@ class _TestsScreenState extends State<TestsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = Content.I, st = Store.I.state;
-    final q = quickQueue();
     final known = st.values.where((x) => x.status != Status.none).length;
     final regions = _region.isEmpty ? regionNames.keys.toList() : [_region];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Тест мышц')),
-      body: PageBody(children: [
-        AppCard(
-          child: Column(children: [
-            BodyMap(
-              height: context.wide ? 460 : 360,
-              colorOf: (ms) => BodyMap.worst(context, ms, st),
-              onTap: (ms) => _zone(context, ms),
-            ),
-            const SizedBox(height: 14),
-            const Legend(),
-            const SizedBox(height: 10),
-            Text(
+    return StagePage(
+      title: 'Тест мышц',
+      stage: Builder(
+        builder: (dark) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+          child: Column(
+            children: [
+              BodyMap(
+                height: context.wide ? 460 : 400,
+                colorOf: (ms) => BodyMap.worst(dark, ms, st),
+                onTap: (ms) => _zone(context, ms),
+              ),
+              const SizedBox(height: 14),
+              if (known > 0) ...[const Legend(), const SizedBox(height: 10)],
+              Text(
                 known == 0
-                    ? 'Нажмите на зону, чтобы увидеть её мышцы.'
+                    ? 'Нажмите на зону, чтобы увидеть её мышцы'
                     : 'Есть данные по $known из ${c.muscles.length} мышц. Цвет зоны задаёт самая слабая мышца в ней.',
                 textAlign: TextAlign.center,
-                style: context.tt.bodySmall),
-          ]),
+                style: dark.tt.bodySmall,
+              ),
+            ],
+          ),
         ),
-        Row(children: [
-          Expanded(
-            child: FilledButton(
-                onPressed: () => go(context, const TestRun(expressQueue)),
-                child: Text('Короткая, ${minutesOf(expressQueue)} мин', textAlign: TextAlign.center)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton(
-                onPressed: () => go(context, TestRun(q)),
-                child: Text('Полная, ${minutesOf(q)} мин', textAlign: TextAlign.center)),
-          ),
-        ]),
+      ),
+      children: [
+        const CheckButtons(),
         const SizedBox(height: 12),
         const Warn([
           'Тест проверяет движение, в котором мышца главная. Соседние мышцы тоже работают, поэтому результат указывает на слабое звено, а не ставит диагноз.',
@@ -65,21 +58,23 @@ class _TestsScreenState extends State<TestsScreen> {
         const H('Прицельная проверка'),
         Pick(options: {'': 'Все', ...regionNames}, value: _region, onChanged: (v) => setState(() => _region = v)),
         for (final r in regions) ...[
-          H(regionNames[r]!, action: 'Тесты зоны', onAction: () {
-            final ids = [
-              for (final t in c.tests.values)
-                if (c.muscles[t.muscles.first]!.region == r) t.id,
-            ];
-            go(context, TestRun(ids));
-          }),
+          H(
+            regionNames[r]!,
+            action: 'Тесты зоны',
+            onAction: () {
+              final ids = [
+                for (final t in c.tests.values)
+                  if (c.muscles[t.muscles.first]!.region == r) t.id,
+              ];
+              go(context, TestRun(ids));
+            },
+          ),
           AppCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(children: [
-              for (final m in c.muscles.values.where((m) => m.region == r)) MuscleRow(m),
-            ]),
+            child: Column(children: [for (final m in c.muscles.values.where((m) => m.region == r)) MuscleRow(m)]),
           ),
         ],
-      ]),
+      ],
     );
   }
 
@@ -92,18 +87,24 @@ class _TestsScreenState extends State<TestsScreen> {
           constraints: const BoxConstraints(maxWidth: 560),
           builder: (c) => SafeArea(
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text('Мышцы этой зоны', style: c.tt.titleLarge),
-                ),
-                for (final m in ms)
-                  MuscleRow(m, onTap: () {
-                    Navigator.pop(c);
-                    go(context, MuscleScreen(m.id));
-                  }),
-                const SizedBox(height: 12),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text('Мышцы этой зоны', style: c.tt.titleLarge),
+                  ),
+                  for (final m in ms)
+                    MuscleRow(
+                      m,
+                      onTap: () {
+                        Navigator.pop(c);
+                        go(context, MuscleScreen(m.id));
+                      },
+                    ),
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
           ),
         );
@@ -115,19 +116,24 @@ class MuscleRow extends StatelessWidget {
   const MuscleRow(this.m, {super.key, this.onTap});
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap ?? () => go(context, MuscleScreen(m.id)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    onTap: onTap ?? () => go(context, MuscleScreen(m.id)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(m.name, style: context.tt.titleSmall),
                 const SizedBox(height: 3),
                 StatusLabel(Store.I.state[m.id]!.status),
-              ]),
+              ],
             ),
-            Icon(Icons.chevron_right, color: context.cs.onSurfaceVariant),
-          ]),
-        ),
-      );
+          ),
+          Icon(Icons.chevron_right, color: context.cs.onSurfaceVariant),
+        ],
+      ),
+    ),
+  );
 }

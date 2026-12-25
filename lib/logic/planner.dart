@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import '../data/content.dart';
 import 'models.dart';
 import 'scoring.dart';
@@ -11,14 +12,19 @@ class PlanItem {
   final String why;
   PlanItem(this.ex, this.sets, this.target, this.why, [this.kg = 0]);
 
-  int get rest => switch (ex.type) { 'mob' || 'ctl' => 15, 'iso' || 'bal' => 25, 'cardio' => 45, _ => ex.level >= 3 ? 75 : 45 };
+  int get rest => switch (ex.type) {
+    'mob' || 'ctl' => 15,
+    'iso' || 'bal' => 25,
+    'cardio' => 45,
+    _ => ex.level >= 3 ? 75 : 45,
+  };
 
   /// Длительность одного подхода на одну сторону, с.
   int get work => ex.dose.sec
       ? target
       : ex.dose.hold > 0
-          ? target * (ex.dose.hold + 3)
-          : (target * (ex.type == 'str' ? 3.5 : 3)).round();
+      ? target * (ex.dose.hold + 3)
+      : (target * (ex.type == 'str' ? 3.5 : 3)).round();
   int get sides => ex.dose.two ? 2 : 1;
   int get workSeconds => work * sides * sets;
   int get seconds => workSeconds + rest * sets + (sides == 2 ? 8 * sets : 0) + 15;
@@ -26,10 +32,12 @@ class PlanItem {
 
   String get doseText {
     final t = ex.dose.sec
-        ? (target >= 120 ? '${(target / 60).toStringAsFixed(target % 60 == 0 ? 0 : 1).replaceAll('.', ',')} мин' : '$target с')
+        ? (target >= 120
+              ? '${(target / 60).toStringAsFixed(target % 60 == 0 ? 0 : 1).replaceAll('.', ',')} мин'
+              : '$target с')
         : ex.dose.hold > 0
-            ? '$target раз по ${ex.dose.hold} с'
-            : '$target раз';
+        ? '$target раз по ${ex.dose.hold} с'
+        : '$target раз';
     return '$sets × $t${ex.dose.two ? ' на сторону' : ''}${kg > 0 ? ', ${fmt(kg)} кг' : ''}';
   }
 }
@@ -70,7 +78,7 @@ class Planner {
   final List<String> focus, pinned;
   final DateTime now;
   Planner(this.c, this.p, this.state, this.progress, this.swaps, this.focus, this.pinned, {DateTime? now})
-      : now = now ?? DateTime.now();
+    : now = now ?? DateTime.now();
 
   /// Слабые мышцы от самых отстающих, затем выбранные в методике.
   List<String> get weak {
@@ -116,7 +124,13 @@ class Planner {
       if (i >= 0 && e.primary.first == muscles[i]) s += 2;
       if (phase == 1) s += const {'ctl': 2.0, 'iso': 2.0, 'bal': .5}[e.type] ?? 0;
       if (phase > 1) s += const {'str': 2.0, 'bal': .5}[e.type] ?? 0;
-      s += (e.level - 1) * (phase == 1 ? -.5 : ms < 35 ? .2 : 1.2);
+      s +=
+          (e.level - 1) *
+          (phase == 1
+              ? -.5
+              : ms < 35
+              ? .2
+              : 1.2);
       list.add((e, s));
     }
     if (list.isEmpty) return null;
@@ -155,11 +169,14 @@ class Planner {
     }
 
     // Подготовка: одно короткое движение.
-    final warm = ['march', 'cat_cow', 'wall_slide', 'pelvic_tilt', 'knee_wall', 'tx_ext_chair']
-        .map((i) => c.exercises[i])
-        .whereType<Exercise>()
-        .where(allowed)
-        .toList();
+    final warm = [
+      'march',
+      'cat_cow',
+      'wall_slide',
+      'pelvic_tilt',
+      'knee_wall',
+      'tx_ext_chair',
+    ].map((i) => c.exercises[i]).whereType<Exercise>().where(allowed).toList();
     if (warm.isNotEmpty && p.minutes >= 12) add(warm[index % warm.length], 'Подготовка', sets: 1);
 
     for (final id in pinned) {
@@ -176,8 +193,10 @@ class Planner {
       final m = w[(i + index * math.max<int>(1, pool ~/ 2)) % pool];
       if (out.any((o) => o.ex.primary.contains(m) && o.why != 'Подготовка')) continue;
       final st = state[m];
-      add(pick([m], ph.n, used, index ~/ 2),
-          st?.score == null ? 'Из методики: ${c.mName(m).toLowerCase()}' : 'Слабое звено: ${c.mName(m).toLowerCase()}');
+      add(
+        pick([m], ph.n, used, index ~/ 2),
+        st?.score == null ? 'Из методики: ${c.mName(m).toLowerCase()}' : 'Слабое звено: ${c.mName(m).toLowerCase()}',
+      );
     }
     // Общие движения: со сдвигом, чтобы за 2 занятия пройти всё тело.
     for (var i = 0; i < _patterns.length && time < budget - 60; i++) {
@@ -225,12 +244,20 @@ class Planner {
 Phase phaseOf(int week) => week <= 2
     ? phases[0]
     : week <= 6
-        ? phases[1]
-        : phases[2];
+    ? phases[1]
+    : phases[2];
 
 /// Правило двойной прогрессии. Возвращает сообщение, если что-то изменилось.
-String? applyFeedback(Exercise e, String fb, double kg, Map<String, Progress> progress, Map<String, String> swaps,
-    Content c, bool Function(Exercise) allowed, DateTime now) {
+String? applyFeedback(
+  Exercise e,
+  String fb,
+  double kg,
+  Map<String, Progress> progress,
+  Map<String, String> swaps,
+  Content c,
+  bool Function(Exercise) allowed,
+  DateTime now,
+) {
   final p = progress.putIfAbsent(e.id, () => Progress(e.dose.lo));
   p.kg = kg;
   final step = e.dose.sec ? (e.dose.lo >= 120 ? 30 : 5) : (e.dose.hold > 0 ? 1 : 2);
