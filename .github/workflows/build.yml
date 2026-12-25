@@ -1,0 +1,33 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows, path: build/windows/x64/runner/Release }
+          - { os: macos-latest, target: macos, path: build/macos/Build/Products/Release }
+          - { os: macos-latest, target: ios, args: --no-codesign, path: build/ios/iphoneos }
+          - { os: ubuntu-latest, target: linux, path: build/linux/x64/release/bundle }
+          - { os: ubuntu-latest, target: apk, path: build/app/outputs/flutter-apk/app-release.apk }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'apk'
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.50.4', channel: stable }
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
+        if: matrix.target == 'linux'
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build ${{ matrix.target }} --release ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opora-${{ matrix.target }}
+          path: ${{ matrix.path }}

@@ -1,0 +1,169 @@
+import 'package:material_ui/material_ui.dart';
+import '../data/content.dart';
+import '../logic/models.dart';
+import '../logic/store.dart';
+import '../widgets/common.dart';
+
+const redFlags = [
+  'боль или давление в груди, одышка в покое, обмороки',
+  'недавняя травма, операция, перелом или подозрение на них',
+  'онемение, нарастающая слабость, «подкашивается» нога или выпадают предметы',
+  'онемение в промежности, новые проблемы с мочеиспусканием или стулом (это повод для скорой)',
+  'отёк, покраснение и боль в икре одной ноги',
+  'лихорадка, необъяснимая потеря веса, сильная ночная боль',
+  'осложнения беременности или запрет врача на нагрузку',
+];
+
+class Onboarding extends StatefulWidget {
+  const Onboarding({super.key});
+  @override
+  State<Onboarding> createState() => _OnboardingState();
+}
+
+class _OnboardingState extends State<Onboarding> {
+  int _step = 0;
+  bool? _flag;
+  final p = Profile.fromJson(Store.I.profile.toJson());
+
+  void _finish() {
+    Store.I
+      ..profile = p
+      ..onboarded = true
+      ..changed();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Опора'),
+          leading: _step == 0
+              ? null
+              : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Назад', onPressed: () => setState(() => _step--)),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(value: (_step + 1) / 3, minHeight: 4),
+          ),
+        ),
+        body: PageBody(key: ValueKey(_step), max: 620, children: [
+          const SizedBox(height: 12),
+          ...switch (_step) { 0 => _safety(), 1 => _me(), _ => _gear() },
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: _step == 0 && _flag == null
+                ? null
+                : () => _step < 2 ? setState(() => _step++) : _finish(),
+            child: Text(_step < 2 ? 'Дальше' : 'Начать'),
+          ),
+        ]),
+      );
+
+  List<Widget> _safety() => [
+        Text('Найдите слабые мышцы и укрепите их', style: context.tt.headlineMedium),
+        const SizedBox(height: 10),
+        Text(
+            'Домашние тесты дают ориентир по силе и выносливости. Они не ставят диагноз и не заменяют осмотр. По результатам приложение соберёт тренировки.',
+            style: context.tt.bodyLarge),
+        const H('Есть ли у вас сейчас что-то из этого?'),
+        for (final f in redFlags) Bullet(f[0].toUpperCase() + f.substring(1)),
+        const SizedBox(height: 8),
+        Pick<bool?>(
+          options: const {false: 'Нет, ничего', true: 'Да, что-то есть'},
+          value: _flag,
+          onChanged: (v) => setState(() => _flag = v),
+        ),
+        if (_flag == true) ...[
+          const SizedBox(height: 14),
+          const Warn([
+            'Сначала покажитесь врачу. До этого не проходите тесты и не начинайте программу.',
+            'При боли в груди, внезапной слабости или проблемах с мочеиспусканием звоните 103 или 112.',
+            'Раздел «Знания» можно читать и сейчас.',
+          ]),
+        ],
+      ];
+
+  List<Widget> _me() => [
+        Text('О вас', style: context.tt.headlineMedium),
+        const SizedBox(height: 6),
+        Text('Нужно для норм тестов и расчёта калорий. Данные остаются на устройстве.', style: context.tt.bodyMedium),
+        ProfileFields(p, onChanged: () => setState(() {})),
+      ];
+
+  List<Widget> _gear() => [
+        Text('Инвентарь и ограничения', style: context.tt.headlineMedium),
+        GearFields(p, onChanged: () => setState(() {})),
+      ];
+}
+
+class ProfileFields extends StatelessWidget {
+  final Profile p;
+  final VoidCallback onChanged;
+  const ProfileFields(this.p, {super.key, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final y = DateTime.now().year;
+    void set(VoidCallback f) {
+      f();
+      onChanged();
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const H('Пол'),
+      Pick(options: const {true: 'Мужской', false: 'Женский'}, value: p.male, onChanged: (v) => set(() => p.male = v)),
+      H('Год рождения: ${p.birthYear}'),
+      _Stepper(
+          value: p.birthYear.toDouble(),
+          min: y - 95.0,
+          max: y - 14.0,
+          onChanged: (v) => set(() => p.birthYear = v.round())),
+      H('Вес: ${p.weight.round()} кг'),
+      _Stepper(value: p.weight, min: 35, max: 180, onChanged: (v) => set(() => p.weight = v.roundToDouble())),
+      const H('Опыт силовых тренировок'),
+      Pick(
+          options: const {0: 'Почти нет', 1: 'Меньше года', 2: 'Больше года'},
+          value: p.level,
+          onChanged: (v) => set(() => p.level = v)),
+      const H('Тренировок в неделю'),
+      Pick(options: const {2: '2', 3: '3', 4: '4'}, value: p.days, onChanged: (v) => set(() => p.days = v)),
+      const H('Длина тренировки'),
+      Pick(
+          options: const {10: '10 мин', 15: '15 мин', 25: '25 мин', 35: '35 мин', 45: '45 мин'},
+          value: p.minutes,
+          onChanged: (v) => set(() => p.minutes = v)),
+      const SizedBox(height: 12),
+    ]);
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  final double value, min, max;
+  final ValueChanged<double> onChanged;
+  const _Stepper({required this.value, required this.min, required this.max, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        IconButton.outlined(
+            tooltip: 'Меньше', onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove)),
+        Expanded(child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged)),
+        IconButton.outlined(
+            tooltip: 'Больше', onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add)),
+      ]);
+}
+
+class GearFields extends StatelessWidget {
+  final Profile p;
+  final VoidCallback onChanged;
+  const GearFields(this.p, {super.key, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const H('Что есть под рукой'),
+        MultiPick(
+            options: {for (final e in equipmentNames.entries) if (e.key != 'none') e.key: e.value},
+            value: p.equipment,
+            onChanged: onChanged),
+        const H('Что сейчас болит или требует осторожности'),
+        MultiPick(options: cautionNames, value: p.cautions, onChanged: onChanged),
+        const SizedBox(height: 10),
+        Text('Упражнения с пометкой для этих зон не попадут в план. В каталоге они останутся с предупреждением.',
+            style: context.tt.bodySmall),
+        const SizedBox(height: 12),
+      ]);
+}

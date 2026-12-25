@@ -1,0 +1,61 @@
+# key|group|title|year|url|note   (group: ev=исследования, ru=книги и рекомендации RU, en=books EN)
+akrel|ev|Надёжность мышечного теста в прикладной кинезиологии: систематический обзор (Soares и др.)|2025|https://doi.org/10.1016/j.jmpt.2025.10.007|Согласие между исследователями менялось от нулевого до высокого. Одному такому тесту нельзя доверять как диагнозу.
+akhall|ev|Обзор исследований кинезиологии (Hall и др.)|2008|https://doi.org/10.1159/000112820|Доказательств точности диагностики и пользы лечения оказалось недостаточно.
+dyn|ev|Ручной тест мышц и динамометрия|2025|https://pmc.ncbi.nlm.nih.gov/articles/PMC13092433/|Динамометр объективнее оценки рукой.
+hhdsh|ev|Ручная динамометрия плеча: свойства измерения|2020|https://research.vu.nl/ws/portalfiles/portal/121796758/sms.13805_Measurement_properties_of_handheld_dynamometry_for_assessment_of_shoulder_muscle_strength.pdf|Даже прибор плохо замечает изменения силы плеча меньше примерно 15%.
+dnfnorm|ev|Выносливость глубоких сгибателей шеи: нормы|2010|https://pubmed.ncbi.nlm.nih.gov/21333948/|Мужчины 38,9 ± 20,1 с, женщины 29,4 ± 13,7 с.
+csep|ev|Отжимания: процедура и нормы CSEP|н. д.|https://cocc.edu/departments/health-and-human-performance/exercise-physiology-lab/files/push-up_procedure_and_norm.doc|Возрастные таблицы для мужчин и женщин.
+gripnorm|ev|Международные нормы силы хвата, 2,4 млн взрослых (Tomkinson и др.)|2025|https://doi.org/10.1016/j.jshs.2024.101014|Нормы даны для кистевого динамометра. Домашняя проба их не заменяет.
+mcgill|ev|Выносливость мышц корпуса: нормы McGill|1999|https://pubmed.ncbi.nlm.nih.gov/10453772/|Здоровые молодые взрослые. С возрастом значения могут отличаться.
+sorensen|ev|Выносливость мышц поясницы: нормы (Adedoyin и др.)|2011|https://doi.org/10.3233/BMR-2011-0282|Среднее время около 113 ± 46 с.
+addu|ev|Программа укрепления приводящих у футболистов (Harøy и др.)|2019|https://doi.org/10.1136/bjsports-2017-098937|Риск жалоб на пах был ниже на 41%. Участники: мужчины-футболисты.
+chair30|ev|Вставания со стула за 30 секунд: нормы молодых взрослых (Lein и др.)|2022|https://doi.org/10.26603/001c.36432|19–35 лет: 33,0 ± 5,4 повторения.
+chaircdc|ev|Вставания со стула: пороги CDC для 60+|н. д.|https://stacks.cdc.gov/view/cdc/157303/cdc_157303_DS1.pdf|Значение ниже порога связано с риском падений.
+hambridge|ev|Мост на одной ноге и травмы задней поверхности бедра|2013|https://pubmed.ncbi.nlm.nih.gov/23918443/|Исследование проводили на футболистах.
+heelnorm|ev|Подъёмы на носок одной ноги: нормы|2025|https://pmc.ncbi.nlm.nih.gov/articles/PMC11923623/|Медиана 25 и 24 повторения для двух ног.
+ankle|ev|Тренировка баланса и растяжения голеностопа (Bellows, Wong)|2018|https://doi.org/10.26603/ijspt20180379|Обзор исследований на спортсменах.
+footcore|ev|Укрепление стоп у бегунов (Taddei и др.)|2020|https://doi.org/10.1177/0363546520969205|118 бегунов, 12 месяцев. Без программы травмы возникали в 2,42 раза чаще.
+footrev|ev|Мышцы стопы и свод: систематический обзор (de Souza и др.)|2023|https://doi.org/10.1016/j.jbmt.2023.05.010|Четыре испытания, качество доказательств низкое.
+balance|ev|Стойка на одной ноге: нормы по возрасту|2007|https://geriatrictoolkit.missouri.edu/balance/Normative_Values_for_the_Unipedal_Stance_Test_Springer-JGPT.pdf|С возрастом время сокращается.
+wblt|ev|Колено к стене: данные 899 взрослых|2026|https://europepmc.org/article/MED/41723909|Подвижность снижается с возрастом, разницы сторон в среднем нет.
+acsm|ev|Силовые тренировки: позиция ACSM|2026|https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/|Основа для дозировки и прогрессии.
+dose|ev|Нагрузка для силы и роста мышц: сетевой метаанализ (Currier и др.)|2023|https://doi.org/10.1136/bjsports-2023-106807|Работают разные схемы. Для силы полезнее больший вес.
+pain|ev|Нужно ли терпеть боль в упражнениях (Smith и др.)|2017|https://doi.org/10.1136/bjsports-2016-097383|При хронической боли небольшая боль при нагрузке не ухудшала результат.
+posture|ev|«Сядь прямо»: время пересмотреть (Slater и др.)|2019|https://doi.org/10.2519/jospt.2019.0610|Нет сильных доказательств единственной правильной осанки.
+fhp1|ev|Упражнения при выдвинутой голове и боли в шее (Xing и др.)|2026|https://doi.org/10.2147/JPR.S614524|Систематический обзор и метаанализ.
+fhp2|ev|Упражнения и краниовертебральный угол (Carrasco-Uribarren и др.)|2026|https://doi.org/10.1080/10669817.2026.2686739|Систематический обзор и метаанализ.
+fhp3|ev|Упражнения при «верхнем перекрёстном синдроме» (Sepehri и др.)|2024|https://doi.org/10.1186/s12891-024-07224-4|Систематический обзор и метаанализ.
+band2|ev|Две минуты в день с лентой против боли в шее (Andersen и др.)|2011|https://pubmed.ncbi.nlm.nih.gov/21177034/|198 офисных работников, 10 недель. Боль снизилась на 1,4 балла из 10 относительно контроля.
+sitbreak|ev|Перерывы в сидении, глюкоза и инсулин: метаанализ|2026|https://doi.org/10.1111/obr.70152|Лучше всего сработала короткая ходьба каждые 15–20 минут. Это лабораторные опыты до 24 часов.
+sitbreak2|ev|Стоять или ходить в перерывах (Buffey и др.)|2022|https://doi.org/10.1007/s40279-022-01649-4|Сравнение стояния и лёгкой ходьбы.
+soleus|ev|Подъёмы пяток сидя и глюкоза: пилот (Elek и др.)|2025|https://doi.org/10.3390/sports13030081|Всего 10 человек с предиабетом. Вывод предварительный.
+steps|ev|Шаги в день и здоровье: метаанализ (Ding и др.)|2025|https://doi.org/10.1016/S2468-2667(25)00164-1|7000 шагов против 2000: смертность ниже на 47%. Это связь, а не доказанная причина.
+who|ev|Рекомендации ВОЗ по физической активности|2020|https://doi.org/10.1136/bjsports-2020-102955|150–300 минут умеренной нагрузки в неделю и силовые минимум 2 дня.
+walkback|ev|WalkBack: ходьба против возврата боли в спине (Pocovi и др.)|2024|https://doi.org/10.1016/S0140-6736(24)00755-4|701 человек. До возврата боли проходило 208 дней против 112.
+steprate|ev|Частота шагов и нагрузка на суставы при беге (Heiderscheit и др.)|2011|https://doi.org/10.1249/MSS.0b013e3181ebedf4|45 бегунов. Прибавка 5–10% снижала нагрузку на колено.
+backcoch|ev|Упражнения при хронической боли в пояснице: Кокрейн|2021|https://doi.org/10.1002/14651858.CD009790.pub2|249 испытаний. Боль ниже в среднем на 15 из 100 баллов.
+kneecoch|ev|Упражнения при артрозе колена: Кокрейн|2024|https://doi.org/10.1002/14651858.CD004376.pub4|139 испытаний. Функция улучшается, эффект на боль небольшой.
+neckcoch|ev|Мануальная терапия с упражнениями при боли в шее: Кокрейн|2025|https://doi.org/10.1002/14651858.CD011225.pub2|Систематический обзор.
+neckcpg|ev|Боль в шее: клинические рекомендации JOSPT|2017|https://doi.org/10.2519/jospt.2017.0302|Рекомендации для физических терапевтов.
+cuffcpg|ev|Тендинопатия вращательной манжеты: рекомендации JOSPT|2025|https://doi.org/10.2519/jospt.2025.13182|Оценка, лечение без операции и возврат к спорту.
+pfp|ev|Боль вокруг надколенника: обзор рекомендаций|2021|https://doi.org/10.1093/ptj/pzab021|Упражнения и обучение поддержаны всеми найденными рекомендациями.
+nordic|ev|Нордическое упражнение и травмы бедра (van Dyk и др.)|2019|https://doi.org/10.1136/bjsports-2018-100045|Метаанализ показал снижение травм примерно вдвое.
+nordic2|ev|Нордическое упражнение: пересчёт данных|2022|https://doi.org/10.1016/j.jclinepi.2021.09.007|Другая группа сочла доказательства неубедительными.
+met|ev|Compendium of Physical Activities: силовые и домашние упражнения|2024|https://pacompendium.com/conditioning-exercise/|Таблица MET для расчёта калорий.
+metwalk|ev|Compendium of Physical Activities: ходьба|2024|https://pacompendium.com/walking/|Таблица MET для ходьбы.
+appguide|own|Ориентир приложения|2026||Это рабочий порог для сравнения с собой. Проверенных норм для этой пробы нет.
+epif|ru|Епифанов В. А. и др. «Лечебная физическая культура», ГЭОТАР-Медиа|2024|https://www.geotar.ru/lots/NF0026765.html|Базовый учебник по ЛФК.
+epif2|ru|«ЛФК в системе медицинской реабилитации»|2025|https://library.ngmu.ru/search/view?mfn=138053&irbisBase=MAIN|Руководство для врачей.
+sportnat|ru|«Спортивная медицина», национальное руководство|2022|http://lib.astgmu.ru/31-08-39-lechebnaja-fizkultura-i-sportivnaja-medicina/|Карточка в списке литературы Астраханского ГМУ.
+frm|ru|«Физическая и реабилитационная медицина», национальное руководство|2025|http://lib.astgmu.ru/31-08-39-lechebnaja-fizkultura-i-sportivnaja-medicina/|Там же, раздел «ЛФК и спортивная медицина».
+minback|ru|Минздрав РФ: боль в нижней части спины, клинические рекомендации|2023|https://www.consultant.ru/document/cons_doc_LAW_463947/|Официальный документ.
+mingon|ru|Минздрав РФ: гонартроз, клинические рекомендации|2024|https://base.garant.ru/411204625/|Официальный документ.
+mincox|ru|Минздрав РФ: коксартроз, клинические рекомендации|2024|https://base.garant.ru/411204631/|Официальный документ.
+whoru|ru|ВОЗ: рекомендации по физической активности и малоподвижному образу жизни|2020|https://iris.who.int/bitstream/handle/10665/336656/9789240032170-rus.pdf|Бесплатный PDF на русском.
+lfksm|ru|Журнал «Лечебная физкультура и спортивная медицина»|—|https://lfksm.ru/|Рецензируемый журнал.
+dw|en|Avers D., Lott D., Brown M. Daniels and Worthingham's Muscle Testing, 11th ed.|2024|https://www.educate.elsevier.com/book/details/9780323824200|Основной учебник по ручному тестированию мышц.
+kendall|en|Conroy V. и др. Kendall's Muscles: Testing and Function with Posture and Pain, 6th ed.|2023|https://shop.lww.com/Kendall-s-Muscles/p/9781975159894|Классика мышечных тестов. Разделы об осанке читайте вместе с новыми исследованиями.
+kisner|en|Kisner C., Colby L., Borstad J. Therapeutic Exercise: Foundations and Techniques, 8th ed.|2023|https://www.fadavis.com/product/physical-therapy-therapeutic-exercise-foundations-techniques-kisner-8|Большой учебник по лечебным упражнениям.
+getp|en|ACSM's Guidelines for Exercise Testing and Prescription, 12th ed.|2025|https://acsm.org/education-resources/books/guidelines-exercise-testing-prescription/|Допуск к нагрузке, тестирование и назначение упражнений.
+brukner1|en|Brukner & Khan's Clinical Sports Medicine: Foundations of Clinical Practice, 6th ed.|2025|https://clinicalsportsmedicine.com/6th-edition|Принципы оценки, лечения и дозирования нагрузки.
+brukner2|en|Brukner & Khan's Clinical Sports Medicine: Managing Injuries, 6th ed.|2025|https://www.mheducation.com/highered/mhp/product/clinical-sports-medicine-managing-injuries-6th-edition.html|Разбор травм по областям тела.

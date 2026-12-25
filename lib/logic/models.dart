@@ -1,0 +1,96 @@
+class Profile {
+  bool male;
+  int birthYear, level, days, minutes;
+  double weight;
+  Set<String> equipment, cautions;
+  Profile({
+    this.male = true,
+    this.birthYear = 1990,
+    this.level = 0,
+    this.days = 3,
+    this.minutes = 25,
+    this.weight = 75,
+    Set<String>? equipment,
+    Set<String>? cautions,
+  })  : equipment = equipment ?? {'none', 'chair', 'wall'},
+        cautions = cautions ?? {};
+  int get age => DateTime.now().year - birthYear;
+
+  Map<String, dynamic> toJson() => {
+        'male': male,
+        'birthYear': birthYear,
+        'level': level,
+        'days': days,
+        'minutes': minutes,
+        'weight': weight,
+        'equipment': equipment.toList(),
+        'cautions': cautions.toList(),
+      };
+  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
+        male: j['male'] ?? true,
+        birthYear: j['birthYear'] ?? 1990,
+        level: j['level'] ?? 0,
+        days: j['days'] ?? 3,
+        minutes: j['minutes'] ?? 25,
+        weight: (j['weight'] as num?)?.toDouble() ?? 75,
+        equipment: {...?(j['equipment'] as List?)?.cast<String>()},
+        cautions: {...?(j['cautions'] as List?)?.cast<String>()},
+      );
+}
+
+class TestResult {
+  final String test;
+  final DateTime date;
+  final double? l, r;
+  final bool pain;
+  TestResult(this.test, this.date, this.l, this.r, this.pain);
+  Map<String, dynamic> toJson() => {'t': test, 'd': date.toIso8601String(), 'l': l, 'r': r, 'p': pain};
+  factory TestResult.fromJson(Map<String, dynamic> j) => TestResult(
+      j['t'], DateTime.parse(j['d']), (j['l'] as num?)?.toDouble(), (j['r'] as num?)?.toDouble(), j['p'] ?? false);
+}
+
+/// Отзыв: easy, ok, hard, pain.
+class DoneExercise {
+  final String id, feedback;
+  final int sets, target;
+  final double kg;
+  DoneExercise(this.id, this.sets, this.target, this.feedback, [this.kg = 0]);
+  Map<String, dynamic> toJson() => {'id': id, 's': sets, 't': target, 'f': feedback, if (kg > 0) 'kg': kg};
+  factory DoneExercise.fromJson(Map<String, dynamic> j) =>
+      DoneExercise(j['id'], j['s'], j['t'], j['f'], (j['kg'] as num?)?.toDouble() ?? 0);
+}
+
+class Workout {
+  final DateTime date;
+  final String title;
+
+  /// program, quick, walk, single
+  final String kind;
+  final int seconds;
+  final double kcal;
+  final List<DoneExercise> items;
+  Workout(this.date, this.title, this.kind, this.seconds, this.kcal, this.items);
+  Map<String, dynamic> toJson() => {
+        'd': date.toIso8601String(),
+        'n': title,
+        'k': kind,
+        's': seconds,
+        'c': kcal,
+        'i': [for (final i in items) i.toJson()],
+      };
+  factory Workout.fromJson(Map<String, dynamic> j) => Workout(DateTime.parse(j['d']), j['n'], j['k'], j['s'],
+      (j['c'] as num).toDouble(), [for (final i in j['i'] as List) DoneExercise.fromJson(i)]);
+}
+
+/// Личная прогрессия по одному упражнению.
+class Progress {
+  int target, ease;
+  double kg;
+  DateTime? blocked;
+  Progress(this.target, {this.ease = 0, this.kg = 0, this.blocked});
+  Map<String, dynamic> toJson() => {'t': target, 'e': ease, 'kg': kg, 'b': blocked?.toIso8601String()};
+  factory Progress.fromJson(Map<String, dynamic> j) => Progress(j['t'],
+      ease: j['e'] ?? 0,
+      kg: (j['kg'] as num?)?.toDouble() ?? 0,
+      blocked: j['b'] == null ? null : DateTime.parse(j['b']));
+}

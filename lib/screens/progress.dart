@@ -1,0 +1,288 @@
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import '../data/content.dart';
+import '../logic/models.dart';
+import '../logic/scoring.dart';
+import '../logic/store.dart';
+import '../widgets/common.dart';
+import 'test_run.dart';
+import 'today.dart';
+
+class ProgressScreen extends StatelessWidget {
+  const ProgressScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = Store.I;
+    final tested = <String, List<TestResult>>{};
+    for (final t in s.tests) {
+      (tested[t.test] ??= []).add(t);
+    }
+    final min = s.thisWeek.fold(0, (a, w) => a + w.seconds) ~/ 60;
+    final kcal = s.thisWeek.fold(0.0, (a, w) => a + w.kcal);
+    final hist = s.workouts.reversed.toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Прогресс')),
+      body: PageBody(children: [
+        if (s.workouts.isEmpty && s.tests.isEmpty)
+          AppCard(
+            child: Text('Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.',
+                style: context.tt.bodyLarge),
+          ),
+        const H('Эта неделя'),
+        AppCard(
+          child: Wrap(spacing: 22, runSpacing: 10, children: [
+            Meta(Icons.check_circle_outline, 'Программа: ${s.weekProgramDone} из ${s.profile.days}'),
+            Meta(Icons.schedule, '$min мин'),
+            Meta(Icons.local_fire_department_outlined, kcal == 0 ? '0 ккал' : kcalRange(kcal)),
+          ]),
+        ),
+        const H('Последние шесть недель'),
+        AppCard(child: _Calendar(s)),
+        const H('Минуты по неделям'),
+        AppCard(child: _Weeks(s)),
+        if (tested.isNotEmpty) ...[
+          H('Тесты', action: 'Отчёт', onAction: () => _report(context)),
+          for (final e in tested.entries) _TestCard(Content.I.tests[e.key]!, e.value),
+        ],
+        if (hist.isNotEmpty) ...[
+          const H('История'),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: [for (final w in hist.take(60)) _hist(context, w)]),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _hist(BuildContext context, Workout w) => ListTile(
+        title: Text(w.title, style: context.tt.titleSmall),
+        subtitle: Text('${ruDate(w.date)}, ${math.max(1, (w.seconds / 60).round())} мин, ${kcalRange(w.kcal)}',
+            style: context.tt.bodySmall),
+        trailing: IconButton(
+          tooltip: 'Удалить',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () async {
+            if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить')) {
+              Store.I.deleteWorkout(w);
+            }
+          },
+        ),
+        onTap: w.items.isEmpty
+            ? null
+            : () => showModalBottomSheet<void>(
+                  context: context,
+                  showDragHandle: true,
+                  isScrollControlled: true,
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  builder: (c) => SafeArea(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(w.title, style: c.tt.titleLarge),
+                            const SizedBox(height: 12),
+                            for (final i in w.items)
+                              Bullet('${Content.I.exercises[i.id]?.name ?? i.id}: '
+                                  '${const {
+                                'easy': 'легко',
+                                'ok': 'нормально',
+                                'hard': 'тяжело',
+                                'pain': 'было больно'
+                              }[i.feedback]}'),
+                          ]),
+                    ),
+                  ),
+                ),
+      );
+
+  void _report(BuildContext context) {
+    final r = Store.I.report();
+    showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Отчёт для врача или тренера'),
+        content: SizedBox(width: 520, child: SingleChildScrollView(child: SelectableText(r, style: d.tt.bodyMedium))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Закрыть')),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(d);
+              try {
+                await Clipboard.setData(ClipboardData(text: r));
+                if (context.mounted) toast(context, 'Скопировано');
+              } catch (_) {
+                if (context.mounted) toast(context, 'Буфер недоступен. Выделите текст вручную.');
+              }
+            },
+            child: const Text('Скопировать'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Calendar extends StatelessWidget {
+  final Store s;
+  const _Calendar(this.s);
+  @override
+  Widget build(BuildContext context) {
+    final byDay = <DateTime, Set<String>>{};
+    for (final w in s.workouts) {
+      (byDay[Store.day(w.date)] ??= {}).add(w.kind);
+    }
+    final today = Store.day(DateTime.now()), mo = s.monday;
+    Widget cell(DateTime d) {
+      final k = byDay[d] ?? const <String>{};
+      final strong = k.contains('program');
+      final (Color? bg, Color fg) = strong
+          ? (context.cs.primary, context.cs.onPrimary)
+          : k.isNotEmpty
+              ? (context.cs.primaryContainer, context.cs.onPrimaryContainer)
+              : (d.isAfter(today) ? null : context.cs.surface, context.cs.onSurfaceVariant);
+      return Expanded(
+        child: Container(
+          height: 34,
+          margin: const EdgeInsets.all(2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            border: d == today ? Border.all(color: context.cs.secondary, width: 2) : null,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text('${d.day}', style: context.tt.labelMedium?.copyWith(color: fg)),
+        ),
+      );
+    }
+
+    return Column(children: [
+      Row(children: [
+        for (final d in const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'])
+          Expanded(child: Center(child: Text(d, style: context.tt.bodySmall))),
+      ]),
+      const SizedBox(height: 4),
+      for (var w = 5; w >= 0; w--)
+        Row(children: [for (var i = 0; i < 7; i++) cell(DateTime(mo.year, mo.month, mo.day - w * 7 + i))]),
+      const SizedBox(height: 10),
+      Text('Яркий цвет: тренировка программы. Приглушённый: прогулка, подборка или отдельное упражнение.',
+          style: context.tt.bodySmall),
+    ]);
+  }
+}
+
+class _Weeks extends StatelessWidget {
+  final Store s;
+  const _Weeks(this.s);
+  @override
+  Widget build(BuildContext context) {
+    final mo = s.monday;
+    final v = <(DateTime, int)>[];
+    for (var i = 5; i >= 0; i--) {
+      final a = DateTime(mo.year, mo.month, mo.day - i * 7), b = DateTime(mo.year, mo.month, mo.day - i * 7 + 7);
+      v.add((
+        a,
+        s.workouts.where((w) => !w.date.isBefore(a) && w.date.isBefore(b)).fold(0, (x, w) => x + w.seconds) ~/ 60
+      ));
+    }
+    final top = math.max(30, v.map((x) => x.$2).reduce(math.max));
+    return Column(children: [
+      for (final (d, m) in v)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            SizedBox(width: 60, child: Text(ruDate(d), style: context.tt.bodySmall)),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                    value: m / top, minHeight: 16, backgroundColor: context.cs.surface, color: context.cs.primary),
+              ),
+            ),
+            SizedBox(width: 66, child: Text('$m мин', textAlign: TextAlign.end, style: context.tt.labelMedium)),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class _TestCard extends StatelessWidget {
+  final MuscleTest t;
+  final List<TestResult> all;
+  const _TestCard(this.t, this.all);
+  @override
+  Widget build(BuildContext context) {
+    final r = [...all]..sort((a, b) => a.date.compareTo(b.date));
+    final last = r.last;
+    double? low(TestResult x) {
+      final v = [x.l, x.r].whereType<double>();
+      return x.pain || v.isEmpty ? null : v.reduce(math.min);
+    }
+
+    final pts = [
+      for (final x in r)
+        if (low(x) != null) scoreValue(t, low(x)!, Store.I.profile),
+    ];
+    return AppCard(
+      onTap: () => go(context, TestRun([t.id])),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t.name, style: context.tt.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+                last.pain
+                    ? 'Была боль'
+                    : t.sides == 2
+                        ? 'Лево: ${resultText(t, last.l).toLowerCase()}. Право: ${resultText(t, last.r).toLowerCase()}'
+                        : resultText(t, last.l),
+                style: context.tt.bodyMedium),
+            Text(
+                '${ruDate(last.date)}${r.length > 1 ? ', ${plural(r.length, 'замер', 'замера', 'замеров')}' : ''}',
+                style: context.tt.bodySmall),
+          ]),
+        ),
+        if (pts.length > 1) ...[
+          const SizedBox(width: 12),
+          CustomPaint(size: const Size(96, 44), painter: _Spark(pts, context.cs.primary, context.cs.outlineVariant)),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Spark extends CustomPainter {
+  final List<double> v;
+  final Color c, line;
+  _Spark(this.v, this.c, this.line);
+  @override
+  void paint(Canvas canvas, Size s) {
+    double yOf(double x) => s.height - 4 - (s.height - 8) * x / 100;
+    Offset at(int i) => Offset(4 + (s.width - 8) * i / (v.length - 1), yOf(v[i]));
+    // Линия: граница «достаточно».
+    canvas.drawLine(
+        Offset(0, yOf(60)),
+        Offset(s.width, yOf(60)),
+        Paint()
+          ..color = line
+          ..strokeWidth = 1.5);
+    final p = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < v.length; i++) {
+      p.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(
+        p,
+        Paint()
+          ..color = c
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeJoin = StrokeJoin.round);
+    canvas.drawCircle(at(v.length - 1), 4, Paint()..color = c);
+  }
+
+  @override
+  bool shouldRepaint(_Spark o) => o.v != v || o.c != c;
+}
