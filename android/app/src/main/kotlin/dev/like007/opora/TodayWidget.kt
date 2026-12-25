@@ -12,7 +12,8 @@ import java.util.Calendar
 
 /**
  * Виджет «Тренировка дня». Тексты готовит приложение и кладёт в настройки: виджет их только показывает.
- * Если приложение сегодня не открывали, план мог смениться, поэтому вместо него стоит приглашение открыть.
+ * Вместе с сегодняшним планом приложение кладёт планы на неделю вперёд: без его открытия они не меняются.
+ * Если подходящего дня нет, вместо плана стоит приглашение открыть приложение.
  */
 class TodayWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = ids.forEach { m.updateAppWidget(it, views(c)) }
@@ -48,12 +49,17 @@ class TodayWidget : AppWidgetProvider() {
             }
             val t = Calendar.getInstance()
             val today = "${t.get(Calendar.YEAR)}-${t.get(Calendar.MONTH) + 1}-${t.get(Calendar.DAY_OF_MONTH)}"
-            val fresh = j.optString("day") == today
+            val d = if (j.optString("day") == today) j else j.optJSONArray("days")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("day") == today }
+            }
             fun text(key: String, res: Int) = j.optString(key).ifEmpty { c.getString(res) }
             return RemoteViews(c.packageName, R.layout.widget_today).apply {
-                setTextViewText(R.id.title, if (fresh) text("title", R.string.widget_title) else text("staleTitle", R.string.widget_title))
-                setTextViewText(R.id.text, if (fresh) j.optString("text") else text("stale", R.string.widget_stale))
-                setTextViewText(R.id.sub, if (fresh) j.optString("sub") else "")
+                setTextViewText(
+                    R.id.title,
+                    d?.optString("title")?.ifEmpty { null } ?: text("staleTitle", R.string.widget_title),
+                )
+                setTextViewText(R.id.text, d?.optString("text") ?: text("stale", R.string.widget_stale))
+                setTextViewText(R.id.sub, d?.optString("sub") ?: "")
                 setTextViewText(R.id.rest, text("rest", R.string.widget_break))
                 setOnClickPendingIntent(R.id.root, open(c, "@today", 11))
                 setOnClickPendingIntent(R.id.rest, open(c, "@desk", 12))

@@ -12,6 +12,16 @@ String resolveLang(String pref) => pref == 'ru' || pref == 'en'
     ? 'ru'
     : 'en';
 
+/// Метка языка для настроек системы: пустая означает «как в системе».
+String langTag(String pref) => pref == 'ru' || pref == 'en' ? pref : '';
+
+/// Выбор языка по метке из системных настроек языка приложения.
+String prefOfTag(String tag) => tag.isEmpty
+    ? 'sys'
+    : tag.toLowerCase().startsWith('ru')
+    ? 'ru'
+    : 'en';
+
 void setLang(String l) {
   lang = l;
   _cache.clear();

@@ -8,4 +8,12 @@
     <string name="widget_title">Workout of the day</string>
     <string name="widget_stale">Open to see today\'s plan</string>
     <string name="widget_break">3-min break</string>
+    <string name="sc_today">Workout</string>
+    <string name="sc_today_long">Workout of the day</string>
+    <string name="sc_break">Break</string>
+    <string name="sc_break_long">3-min break from sitting</string>
+    <string name="sc_pain">Log pain</string>
+    <string name="sc_pain_long">Log pain in the diary</string>
+    <string name="sc_run">Log a run</string>
+    <string name="sc_run_long">Log a run or a walk</string>
 </resources>

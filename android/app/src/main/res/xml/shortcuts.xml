@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Быстрые действия по долгому нажатию на значок. Значение routine читает HostActivity. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="today"
+        android:enabled="true"
+        android:icon="@drawable/sc_today"
+        android:shortcutShortLabel="@string/sc_today"
+        android:shortcutLongLabel="@string/sc_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.like007.opora"
+            android:targetClass="dev.like007.opora.HostActivity">
+            <extra android:name="routine" android:value="go.today"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="break"
+        android:enabled="true"
+        android:icon="@drawable/sc_break"
+        android:shortcutShortLabel="@string/sc_break"
+        android:shortcutLongLabel="@string/sc_break_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.like007.opora"
+            android:targetClass="dev.like007.opora.HostActivity">
+            <extra android:name="routine" android:value="go.desk"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="pain"
+        android:enabled="true"
+        android:icon="@drawable/sc_pain"
+        android:shortcutShortLabel="@string/sc_pain"
+        android:shortcutLongLabel="@string/sc_pain_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.like007.opora"
+            android:targetClass="dev.like007.opora.HostActivity">
+            <extra android:name="routine" android:value="go.pain"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="run"
+        android:enabled="true"
+        android:icon="@drawable/sc_run"
+        android:shortcutShortLabel="@string/sc_run"
+        android:shortcutLongLabel="@string/sc_run_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.like007.opora"
+            android:targetClass="dev.like007.opora.HostActivity">
+            <extra android:name="routine" android:value="go.run"/>
+        </intent>
+    </shortcut>
+</shortcuts>

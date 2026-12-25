@@ -1,11 +1,13 @@
 package dev.like007.opora
 
 import android.Manifest
+import android.app.LocaleManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.LocaleList
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -35,6 +37,13 @@ class HostActivity : FlutterActivity() {
                 "accent" -> result.success(
                     if (Build.VERSION.SDK_INT >= 31) getColor(android.R.color.system_accent1_600) else null
                 )
+                // С Android 13 язык приложения хранит система: он виден и меняется в её настройках.
+                "lang" -> result.success(
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
+                    } else null
+                )
+                "setLang" -> result.success(Build.VERSION.SDK_INT >= 33 && setLang(call.arguments as String))
                 "remind" -> {
                     Reminders.save(applicationContext, call.arguments as String)
                     result.success(null)
@@ -84,6 +93,16 @@ class HostActivity : FlutterActivity() {
         }
     }
 
+    private fun setLang(tag: String) = try {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(LocaleManager::class.java).applicationLocales =
+                if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     private var channel: MethodChannel? = null
     private var asked: MethodChannel.Result? = null
     private var healthAsked: MethodChannel.Result? = null
@@ -94,7 +113,9 @@ class HostActivity : FlutterActivity() {
             i.action = null
             return "@health"
         }
-        return i.getStringExtra("routine").also { i.removeExtra("routine") }
+        val id = i.getStringExtra("routine").also { i.removeExtra("routine") }
+        // Быстрые действия значка описаны в XML, где знак @ означал бы ссылку на ресурс.
+        return if (id != null && id.startsWith("go.")) "@" + id.substring(3) else id
     }
 
     @Deprecated("Deprecated in Java")

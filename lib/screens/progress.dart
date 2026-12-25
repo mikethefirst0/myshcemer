@@ -7,6 +7,8 @@ import '../ui.dart';
 import '../palette.dart';
 import '../data/content.dart';
 import '../logic/models.dart';
+import '../logic/planner.dart';
+import '../logic/runload.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/chart.dart';
@@ -137,7 +139,10 @@ class ProgressScreen extends StatelessWidget {
   Widget _hist(BuildContext context, Workout w) => ListTile(
     title: Text(w.title, style: context.tt.titleSmall),
     subtitle: Text(
-      '${ruDate(w.date)}, ${math.max(1, (w.seconds / 60).round())} мин, ${kcalRange(w.kcal)}',
+      [
+        '${ruDate(w.date)}, ${math.max(1, (w.seconds / 60).round())} мин, ${kcalRange(w.kcal)}',
+        if (w.kind == 'walk' && kmOf(w) > 0) '${_km(w)} км',
+      ].join(', '),
       style: context.tt.bodySmall,
     ),
     trailing: IconButton(
@@ -176,6 +181,9 @@ class ProgressScreen extends StatelessWidget {
             ),
           ),
   );
+
+  /// Дистанция записи. Оценка по времени помечена знаком «≈».
+  static String _km(Workout w) => (w.km > 0 ? '' : '≈ ') + fmt(kmOf(w));
 
   void _report(BuildContext context) {
     final r = Store.I.report();

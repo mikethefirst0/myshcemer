@@ -8,4 +8,12 @@
     <string name="widget_title">Тренировка дня</string>
     <string name="widget_stale">Откройте, чтобы увидеть план на сегодня</string>
     <string name="widget_break">Перерыв 3 мин</string>
+    <string name="sc_today">Тренировка</string>
+    <string name="sc_today_long">Тренировка дня</string>
+    <string name="sc_break">Перерыв</string>
+    <string name="sc_break_long">Перерыв от сидения, 3 мин</string>
+    <string name="sc_pain">Боль</string>
+    <string name="sc_pain_long">Отметить боль в дневнике</string>
+    <string name="sc_run">Пробежка</string>
+    <string name="sc_run_long">Записать пробежку</string>
 </resources>

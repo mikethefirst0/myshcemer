@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../ui.dart';
 
 import '../data/content.dart';
@@ -5,6 +7,7 @@ import '../host.dart';
 import '../palette.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
+import '../logic/runload.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
@@ -74,6 +77,7 @@ class TodayScreen extends StatelessWidget {
       children: [
         if (s.saveFailed)
           const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+        if (s.seen != appVersion) const _News(),
         if (s.lastScreening != null) _WeekStrip(s),
         if (s.doneToday)
           Padding(
@@ -195,6 +199,39 @@ class TodayScreen extends StatelessWidget {
 
   static void _start(BuildContext c, List<PlanItem> items) =>
       go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program'));
+}
+
+const whatsNew = [
+  'Дистанция пробежки и подсказка, если она вышла заметно длиннее обычных',
+  'Быстрые действия по долгому нажатию на значок приложения',
+  'Виджет знает план на неделю вперёд',
+  'Язык приложения выбирается и в настройках телефона',
+];
+
+/// Коротко о новом после обновления. У новой установки не показывается.
+class _News extends StatelessWidget {
+  const _News();
+  @override
+  Widget build(BuildContext context) => AppCard(
+    color: context.cs.secondaryContainer,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Что нового в версии 1.6', style: context.tt.titleMedium),
+        const SizedBox(height: 10),
+        for (final t in whatsNew) Bullet(t),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => Store.I
+              ..seen = appVersion
+              ..changed(),
+            child: const Text('Понятно'),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Сцена дня: упражнения тренировки листаются пальцем.
@@ -602,9 +639,21 @@ const walkKinds = {
   'Бег, 9–10 км/ч': 9.3,
 };
 
-void showWalkSheet(BuildContext context) {
-  var kind = walkKinds.keys.elementAt(1);
+/// Следующее значение дистанции с шагом 0,5 км.
+double _stepKm(double km, int dir) =>
+    math.max(.5, dir > 0 ? ((km * 2 + 1e-6).floor() + 1) / 2 : ((km * 2 - 1e-6).ceil() - 1) / 2);
+
+/// Пояснение к скачку дистанции. Больше 100% в исследовании дало самый высокий риск, остальные ступени близки.
+String spikeText(double km, double longest) => spikeOf(km, longest) == Spike.large
+    ? 'Это более чем вдвое длиннее самой длинной пробежки за 30 дней. В наблюдении за 5205 бегунами после таких забегов травмы от перегрузки случались чаще всего. Если появится боль, отметьте её в дневнике.'
+    : 'Это на ${(spikePercent(km, longest) / 10).ceil()}% длиннее самой длинной пробежки за 30 дней. В наблюдении за 5205 бегунами после скачка больше 10% травмы от перегрузки случались чаще. Если появится боль, отметьте её в дневнике.';
+
+void showWalkSheet(BuildContext context, {bool run = false}) {
+  var kind = walkKinds.keys.elementAt(run ? 3 : 1);
   var min = 30.0;
+  // Дистанция считается по времени и скорости, пока человек не поправил её сам.
+  double? own;
+  final longest = longestRun(Store.I.workouts, DateTime.now());
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -613,6 +662,9 @@ void showWalkSheet(BuildContext context) {
     builder: (c) => StatefulBuilder(
       builder: (c, set) {
         final kcal = walkKinds[kind]! * Store.I.profile.weight * min / 60;
+        final km = own ?? paceKm(kind, min.round() * 60);
+        final isRun = runKinds.contains(kind);
+        final spike = isRun && longest != null ? spikeOf(km, longest) : Spike.none;
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -630,11 +682,51 @@ void showWalkSheet(BuildContext context) {
                 const SizedBox(height: 14),
                 Text('${min.round()} мин, примерно ${kcalRange(kcal)}', style: c.tt.titleMedium),
                 Slider(value: min, min: 5, max: 180, divisions: 35, onChanged: (v) => set(() => min = v)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(own == null ? 'Дистанция по времени' : 'Дистанция', style: c.tt.bodySmall),
+                          Text('${(own == null ? '≈ ' : '') + fmt(km)} км', style: c.tt.titleMedium),
+                        ],
+                      ),
+                    ),
+                    if (own != null) TextButton(onPressed: () => set(() => own = null), child: const Text('Сбросить')),
+                    IconButton.filledTonal(
+                      tooltip: tr('Меньше'),
+                      onPressed: km <= .5 ? null : () => set(() => own = _stepKm(km, -1)),
+                      icon: const Icon(Icons.remove),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: tr('Больше'),
+                      onPressed: km >= 100 ? null : () => set(() => own = _stepKm(km, 1)),
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                if (isRun && longest != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      'Самая длинная пробежка за 30 дней: ${fmt(longest)} км. Без скачка до ${fmt(noSpikeKm(longest))} км.',
+                      style: c.tt.bodySmall,
+                    ),
+                  ),
+                if (spike != Spike.none) ...[
+                  const SizedBox(height: 12),
+                  Warn([spikeText(km, longest!)]),
+                ],
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () {
-                      Store.I.addWorkout(Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, []));
+                      Store.I.addWorkout(
+                        Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, [], km: own ?? 0),
+                      );
                       Navigator.pop(c);
                       toast(context, 'Записано');
                     },

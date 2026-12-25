@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../data/content.dart';
+import '../l10n.dart';
 import 'models.dart';
 import 'pain.dart';
 import 'scoring.dart';
@@ -52,7 +53,12 @@ class PlanItem {
   }
 }
 
-String fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll('.', ',');
+/// Число без лишних нулей. Дробная часть в русском через запятую, в английском через точку.
+String fmt(double v) => v == v.roundToDouble()
+    ? v.toStringAsFixed(0)
+    : lang == 'en'
+    ? v.toStringAsFixed(1)
+    : v.toStringAsFixed(1).replaceAll('.', ',');
 
 class Phase {
   final int n, from, to;

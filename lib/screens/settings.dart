@@ -140,9 +140,14 @@ class SettingsScreen extends StatelessWidget {
               options: const {'sys': 'Как в системе', 'ru': 'Русский', 'en': 'English'},
               value: s.langPref,
               onChanged: (v) {
-                if (v != s.langPref) s.useLang(v);
+                if (v != s.langPref) s.pickLang(v);
               },
             ),
+            if (s.langSync)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Язык этого приложения можно менять и в настройках телефона.', style: context.tt.bodySmall),
+              ),
             const H('Название приложения'),
             Pick(
               options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
@@ -222,7 +227,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             TextButton(
               onPressed: () =>
-                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: '1.5.0'),
+                  showLicensePage(context: context, applicationName: nameOf(s.name), applicationVersion: appVersion),
               child: const Text('Лицензии компонентов'),
             ),
           ],
@@ -303,7 +308,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       Store.I.importJson(text);
       await Host.setName(Store.I.name);
-      await Store.I.useLang(Store.I.langPref);
+      await Store.I.pickLang(Store.I.langPref);
       if (context.mounted) toast(context, 'Данные восстановлены');
     } catch (_) {
       if (context.mounted) toast(context, 'Это не копия данных приложения. Ничего не изменилось.');

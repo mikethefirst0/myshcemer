@@ -54,6 +54,12 @@ class Store extends ChangeNotifier {
 
   /// Язык: sys, ru, en.
   String langPref = 'sys';
+
+  /// Выбор языка уже передан в системные настройки языка приложения (Android 13 и новее).
+  bool langSync = false;
+
+  /// Версия, о новинках которой человек уже прочитал. У новой установки это текущая версия.
+  String seen = appVersion;
   SharedPreferences? _sp;
   Map<String, ZonePain>? _pain;
 
@@ -85,6 +91,8 @@ class Store extends ChangeNotifier {
     'retest': retest,
     'health': health,
     'lang': langPref,
+    'langSync': langSync,
+    'seen': seen,
     'pains': [for (final p in pains) p.toJson()],
     'start': start?.toIso8601String(),
     'tests': [for (final t in tests) t.toJson()],
@@ -110,6 +118,8 @@ class Store extends ChangeNotifier {
     retest = j['retest'] ?? false;
     health = j['health'] ?? false;
     langPref = j['lang'] ?? 'sys';
+    langSync = j['langSync'] ?? false;
+    seen = j['seen'] ?? '';
     pains = [
       for (final p in j['pains'] as List? ?? const [])
         if (painZones.contains(p['z'])) PainNote.fromJson(p),
@@ -144,6 +154,9 @@ class Store extends ChangeNotifier {
       _read(backup);
       rethrow;
     }
+    // Копия переносит данные, а не историю знакомства с версиями.
+    seen = backup['seen'];
+    langSync = false;
     changed();
   }
 
@@ -162,16 +175,38 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  /// Выбор языка человеком. С Android 13 он же уходит в настройки системы, и главный язык хранится там.
+  Future<void> pickLang(String pref) async {
+    langSync = await Host.setLang(langTag(pref));
+    await useLang(pref);
+    changed();
+  }
+
+  /// Сверяет язык с системой: при запуске, при возврате в приложение и при смене языка телефона.
+  Future<void> syncLang() async {
+    final tag = await Host.lang();
+    // До Android 13 системной настройки нет: язык хранит само приложение.
+    if (tag == null) return useLang();
+    final first = !langSync;
+    langSync = true;
+    // Первый запуск после обновления или восстановления копии: прежний выбор уходит в систему один раз.
+    final push = first && tag.isEmpty && langPref != 'sys';
+    if (push) await Host.setLang(langTag(langPref));
+    await useLang(push ? langPref : prefOfTag(tag));
+    if (first) changed();
+  }
+
   /// Включает язык из настроек и перечитывает содержимое на нём.
   Future<void> useLang([String? pref]) async {
+    final was = langPref;
     if (pref != null) langPref = pref;
-    final l = resolveLang(langPref);
+    final l = resolveLang(langPref), was0 = lang;
     if (l != lang) {
       setLang(l);
       await Content.load(l);
       c = Content.I;
     }
-    if (pref != null) changed();
+    if (langPref != was || l != was0) changed();
   }
 
   void changed() {
@@ -236,7 +271,8 @@ class Store extends ChangeNotifier {
         if (i.id == id) (w.date, i),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
 
-  int get week => start == null ? 1 : DateTime.now().difference(start!).inDays ~/ 7 + 1;
+  int get week => weekAt(DateTime.now());
+  int weekAt(DateTime d) => start == null ? 1 : d.difference(start!).inDays ~/ 7 + 1;
 
   /// После 12 недель идут поддерживающие недели третьей фазы.
   int get cycleWeek => week;
@@ -379,12 +415,42 @@ class Store extends ChangeNotifier {
     onWorkout?.call(w, false);
   }
 
-  /// Тексты для виджета на рабочем столе. В день без открытия приложения виджет покажет приглашение.
-  Map<String, String> get homeWidget {
+  /// План на день вперёд, если до него приложение не откроют: тренировок и отметок боли не прибавится,
+  /// поэтому меняются только неделя программы и давность боли.
+  Map<String, String> _widgetDay(DateTime d) {
+    final items = Planner(
+      c,
+      profile,
+      state,
+      progress,
+      swaps,
+      focus,
+      pinned,
+      pain: {for (final e in painNow(pains, d).entries) e.key: e.value.state},
+    ).session(weekAt(d), programCount);
+    return {
+      'day': '${d.year}-${d.month}-${d.day}',
+      'title': tr('Тренировка дня'),
+      'text': tr(
+        items.isEmpty
+            ? 'Откройте, чтобы настроить план'
+            : '${(secondsOf(items) / 60).round()} мин, ${plural(items.length, 'упражнение', 'упражнения', 'упражнений')}',
+      ),
+      'sub': items.take(3).map((i) => i.ex.name).join(', '),
+    };
+  }
+
+  /// Тексты для виджета на рабочем столе: сегодня и неделя вперёд.
+  /// Дальше недели без открытия приложения виджет покажет приглашение.
+  Map<String, dynamic> get homeWidget {
     final t = DateTime.now();
     final items = onboarded ? todaySession : const <PlanItem>[];
     final plan = items.isNotEmpty && !doneToday;
     return {
+      'days': [
+        if (onboarded)
+          for (var i = 1; i <= 7; i++) _widgetDay(DateTime(t.year, t.month, t.day + i, 12)),
+      ],
       'day': '${t.year}-${t.month}-${t.day}',
       'title': tr(doneToday ? 'Сегодня сделано' : 'Тренировка дня'),
       'text': tr(

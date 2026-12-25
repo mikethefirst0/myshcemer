@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import 'l10n.dart';
 
+/// Версия приложения. Совпадение с pubspec.yaml проверяет тест.
+const appVersion = '1.6.0';
+
 /// Варианты названия. Ключ совпадает с именем псевдонима в AndroidManifest.
 const appNames = {'sys': '', 'ru': 'Мышцемер', 'myo': 'MyoScout', 'muscle': 'MuscleScout', 'strong': 'StrongSpot'};
 
@@ -43,6 +46,12 @@ class Host {
   static Future<bool> healthOpen() async => await _call<bool>('healthOpen') ?? false;
   static Future<bool> healthWrite(String json) async => await _call<bool>('healthWrite', json) ?? false;
   static Future<bool> healthDelete(String id) async => await _call<bool>('healthDelete', id) ?? false;
+
+  /// Язык приложения из настроек системы: метка языка, пустая строка для «как в системе», null до Android 13.
+  static Future<String?> lang() => _call<String>('lang');
+
+  /// Записывает язык приложения в настройки системы. До Android 13 ничего не делает и возвращает false.
+  static Future<bool> setLang(String tag) async => await _call<bool>('setLang', tag) ?? false;
 
   /// Тексты для виджета на рабочем столе.
   static void widget(String json) => _call<void>('widget', json);

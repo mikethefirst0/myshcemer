@@ -256,8 +256,10 @@ void main() {
 
       setLang('en');
       for (final x in [Store(ru), fresh(), s]) {
-        final m = Map.of(x.homeWidget)..remove('sub');
-        expect(m.values.where(cyr.hasMatch), isEmpty, reason: '$m');
+        final m = Map.of(x.homeWidget)
+          ..remove('sub')
+          ..remove('days');
+        expect(m.values.cast<String>().where(cyr.hasMatch), isEmpty, reason: '$m');
       }
       expect(fresh().homeWidget['text'], matches(r'^\d+ min, \d+ exercises?$'));
     });

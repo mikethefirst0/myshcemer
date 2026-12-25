@@ -2,6 +2,8 @@ import '../ui.dart';
 
 import '../data/content.dart';
 import '../host.dart';
+import '../l10n.dart';
+import '../palette.dart';
 import '../logic/models.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
@@ -46,6 +48,17 @@ class _OnboardingState extends State<Onboarding> {
             tooltip: tr('Назад'),
             onPressed: () => setState(() => _step--),
           ),
+    actions: _step > 0
+        ? null
+        : [
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Stage.cream),
+              onPressed: () => Store.I.pickLang(lang == 'ru' ? 'en' : 'ru'),
+              icon: const Icon(Icons.language, size: 19),
+              label: Text(lang == 'ru' ? 'English' : 'Русский'),
+            ),
+            const SizedBox(width: 8),
+          ],
     bottom: Segments(3, _step),
     stage: _step == 0
         ? AnimView('f:bird_dog', label: 'Упражнение на четвереньках', height: context.wide ? 320 : 250, controls: false)

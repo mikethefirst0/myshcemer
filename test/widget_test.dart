@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:opora/data/content.dart';
 import 'package:opora/logic/store.dart';
 import 'package:opora/main.dart';
+import 'package:opora/palette.dart';
 import 'package:opora/screens/exercise.dart';
 import 'package:opora/screens/knowledge.dart';
 import 'package:opora/screens/test_run.dart';
@@ -38,6 +39,7 @@ void main() {
       f.addFont(Future.value(ByteData.view(x.readAsBytesSync().buffer)));
     }
     await f.load();
+    Stage.apply(palettes.first);
   });
 
   void size(WidgetTester t, double w, double h, [double text = 1]) {

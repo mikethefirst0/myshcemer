@@ -1,6 +1,8 @@
 import '../ui.dart';
 
+import '../logic/planner.dart';
 import '../logic/routines.dart';
+import '../logic/runload.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
@@ -20,6 +22,7 @@ class RunnerScreen extends StatelessWidget {
       final goal = goals.firstWhere((g) => g.id == 'run');
       final own = s.routines.where((r) => r.name == goal.name).firstOrNull;
       final run = s.thisWeek.where((w) => w.kind == 'walk').fold(0, (a, w) => a + w.seconds) ~/ 60;
+      final longest = longestRun(s.workouts, DateTime.now());
       return Scaffold(
         appBar: AppBar(title: const Text('Бегуну')),
         body: PageBody(
@@ -35,9 +38,32 @@ class RunnerScreen extends StatelessWidget {
               context,
               Icons.directions_run,
               'Записать пробежку',
-              run == 0 ? 'Минуты и примерные калории' : 'За эту неделю $run мин ходьбы и бега',
-              () => showWalkSheet(context),
+              run == 0 ? 'Минуты, дистанция и примерные калории' : 'За эту неделю $run мин ходьбы и бега',
+              () => showWalkSheet(context, run: true),
             ),
+            if (longest != null)
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Stat('${fmt(longest)} км', 'Самая длинная за 30 дней')),
+                        const SizedBox(width: 10),
+                        Expanded(child: Stat('${fmt(noSpikeKm(longest))} км', 'Сегодня без скачка')),
+                        const SizedBox(width: 10),
+                        Expanded(child: Stat('${fmt((runKm(s.thisWeek) * 10).round() / 10)} км', 'Бег за эту неделю')),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Скачок: пробежка больше чем на 10% длиннее самой длинной за 30 дней. Если дистанцию не поправить, она считается по времени и темпу.',
+                      style: context.tt.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
             const H('Между пробежками'),
             _row(
               context,
@@ -68,6 +94,9 @@ class RunnerScreen extends StatelessWidget {
               'Растяжка перед нагрузкой риск травм заметно не снижала, а после почти не уменьшает боль в мышцах.',
             ),
             const Bullet('Заминка почти не ускоряет восстановление. Делайте её, если после неё приятнее.'),
+            const Bullet(
+              'У 5205 бегунов пробежка больше чем на 10% длиннее самой длинной за 30 дней была связана с травмами от перегрузки: отношение рисков от 1,5 до 2,3. Недельный прирост объёма такой связи не показал. Это наблюдение, причину оно не доказывает.',
+            ),
             Wrap(
               spacing: 4,
               children: [

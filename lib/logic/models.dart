@@ -108,7 +108,10 @@ class Workout {
   final int seconds;
   final double kcal;
   final List<DoneExercise> items;
-  Workout(this.date, this.title, this.kind, this.seconds, this.kcal, this.items);
+
+  /// Дистанция ходьбы или бега, км. Ноль означает, что её не указали.
+  final double km;
+  Workout(this.date, this.title, this.kind, this.seconds, this.kcal, this.items, {this.km = 0});
   Map<String, dynamic> toJson() => {
     'd': date.toIso8601String(),
     'n': title,
@@ -116,6 +119,7 @@ class Workout {
     's': seconds,
     'c': kcal,
     'i': [for (final i in items) i.toJson()],
+    if (km > 0) 'km': km,
   };
   factory Workout.fromJson(Map<String, dynamic> j) => Workout(
     DateTime.parse(j['d']),
@@ -124,6 +128,7 @@ class Workout {
     j['s'],
     (j['c'] as num).toDouble(),
     [for (final i in j['i'] as List) DoneExercise.fromJson(i)],
+    km: (j['km'] as num?)?.toDouble() ?? 0,
   );
 }
 
