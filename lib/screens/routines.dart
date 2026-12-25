@@ -102,7 +102,7 @@ class _RoutineCard extends StatelessWidget {
     final status = Store.I.routineDone(r)
         ? 'Сегодня сделан'
         : due
-        ? 'По расписанию сегодня'
+        ? (r.time == null ? 'По расписанию сегодня' : 'Сегодня в ${clock(r.time!)}')
         : r.days.isEmpty
         ? null
         : '${daysText(r.days)}${r.time == null ? '' : ', ${clock(r.time!)}'}';
@@ -559,7 +559,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
       leading: Icon(r.time == null ? Icons.notifications_none : Icons.notifications_active_outlined),
       title: Text(r.time == null ? 'Напоминать' : 'Напомним в ${clock(r.time!)}', style: context.tt.titleSmall),
       subtitle: Text(
-        r.time == null ? 'В дни занятий, в выбранное время' : 'Может прийти чуть позже',
+        r.time == null ? 'В дни занятий, в выбранное время' : 'В отмеченные дни',
         style: context.tt.bodySmall,
       ),
       trailing: Switch(value: r.time != null, onChanged: (v) => v ? _pickTime() : _edit(() => r.time = null)),

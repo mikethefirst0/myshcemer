@@ -18,8 +18,8 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 /**
- * Напоминания о комплексах. Заведён один будильник на ближайший срок, без точных будильников:
- * система может сдвинуть его на несколько минут, зато особое разрешение не нужно.
+ * Напоминания о комплексах. Заведён один точный будильник на ближайший срок.
+ * Обычный система вправе сдвинуть на час, поэтому он только запасной, если точные запрещены.
  */
 object Reminders {
     private const val CHANNEL = "routines"
@@ -44,7 +44,12 @@ object Reminders {
             c, 1, Intent(c, ReminderReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (at == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        when {
+            at == null -> am.cancel(pi)
+            Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms() ->
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
         if (due in (now - LATE)..now) show(c, list, due)
     }
 

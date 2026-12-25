@@ -13,7 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 /** Ярлыки в лаунчере живут отдельно, в activity-alias: так меняется название приложения. */
 class HostActivity : FlutterActivity() {
     private val aliases = mapOf(
-        "sys" to "MainActivity",
+        "sys" to MAIN,
         "ru" to "NameRu",
         "myo" to "NameMyo",
         "muscle" to "NameMuscle",
@@ -74,18 +74,33 @@ class HostActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Android закрывает окно, если его ярлык отключить явно. Возврат к состоянию из манифеста (там все,
+     * кроме основного, выключены) окно не трогает. Основной приходится отключать явно, поэтому он гаснет
+     * позже, когда приложение свернут.
+     */
     private fun setName(id: String) {
         val target = aliases.getValue(id)
-        // Сначала включаем новый ярлык, потом гасим прежний: приложение не остаётся без иконки.
-        set(target, true)
-        aliases.values.filter { it != target }.forEach { set(it, false) }
+        prefs.edit().putString("alias", target).commit()
+        set(target, if (target == MAIN) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+        aliases.values.filter { it != target && it != MAIN }.forEach { set(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) }
     }
 
-    private fun set(name: String, on: Boolean) {
+    override fun onStop() {
+        super.onStop()
+        if ((prefs.getString("alias", null) ?: MAIN) != MAIN) set(MAIN, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+    }
+
+    private val prefs get() = getSharedPreferences("host", MODE_PRIVATE)
+
+    private fun set(name: String, want: Int) {
         val c = ComponentName(packageName, "dev.like007.opora.$name")
-        val want = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         if (packageManager.getComponentEnabledSetting(c) != want) {
             packageManager.setComponentEnabledSetting(c, want, PackageManager.DONT_KILL_APP)
         }
+    }
+
+    private companion object {
+        const val MAIN = "MainActivity"
     }
 }
