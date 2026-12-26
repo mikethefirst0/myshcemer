@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev xvfb imagemagick
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev xvfb imagemagick libgl1-mesa-dri
       - run: flutter test
       - run: flutter build linux --release
       - run: |
@@ -68,7 +68,7 @@ jobs:
         run: |
           sudo apt-get install -y ./dist/Myshcemer-Linux.deb
           mkdir check
-          xvfb-run -s '-screen 0 1280x800x24' bash -c 'myshcemer & p=$!; sleep 15; kill -0 $p; import -window root check/linux.png; kill $p'
+          xvfb-run -s '-screen 0 1280x800x24' bash -c 'myshcemer & p=$!; sleep 15; kill -0 $p; import -window root check/linux.png; test $(identify -format %k check/linux.png) -gt 50; r=$?; kill $p; exit $r'
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: dist/ }
       - uses: actions/upload-artifact@v4

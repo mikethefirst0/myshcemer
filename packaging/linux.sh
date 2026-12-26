@@ -26,7 +26,7 @@ Package: myshcemer
 Version: $version
 Architecture: amd64
 Maintainer: mikethefirst0 <49788524+mikethefirst0@users.noreply.github.com>
-Depends: libgtk-3-0 | libgtk-3-0t64, libstdc++6
+Depends: libgtk-3-0 | libgtk-3-0t64, libstdc++6, libgles2, libegl1
 Recommends: zenity
 Section: utils
 Priority: optional
