@@ -68,7 +68,7 @@ jobs:
         run: |
           sudo apt-get install -y ./dist/Myshcemer-Linux.deb
           mkdir check
-          xvfb-run -s '-screen 0 1280x800x24' bash -c 'myshcemer & p=$!; sleep 15; kill -0 $p; import -window root check/linux.png; test $(identify -format %k check/linux.png) -gt 50; r=$?; kill $p; exit $r'
+          xvfb-run -s '-screen 0 1280x800x24' dbus-run-session bash -c 'myshcemer & p=$!; sleep 15; kill -0 $p; import -window root check/linux.png; test $(identify -format %k check/linux.png) -gt 50; r=$?; kill $p; exit $r'
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: dist/ }
       - uses: actions/upload-artifact@v4
