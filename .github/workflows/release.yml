@@ -1,0 +1,121 @@
+name: release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: '3.50.3'
+
+# The APK is signed with a private key and is built locally, not here.
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: flutter build windows --release
+      - name: Bundle the Visual C++ runtime
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Select-Object -Last 1
+          if (!$crt) { throw 'VC++ runtime not found' }
+          'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | ForEach-Object {
+            Copy-Item "$crt\$_" build\windows\x64\runner\Release -ErrorAction Stop
+          }
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $v = (Select-String '^version: ([\d.]+)' pubspec.yaml).Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$v" packaging\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install and start
+        shell: pwsh
+        run: |
+          Start-Process dist\Myshcemer-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER' -Wait
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\Myshcemer\opora.exe" -PassThru
+          Start-Sleep 15
+          $p.Refresh()
+          if ($p.HasExited) { throw "exited: $($p.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          New-Item -ItemType Directory check | Out-Null
+          $i.Save("$PWD\check\windows.png")
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: check-windows, path: check/ }
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev xvfb imagemagick
+      - run: flutter test
+      - run: flutter build linux --release
+      - run: bash packaging/linux.sh "$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)"
+      - name: Install and start
+        run: |
+          sudo apt-get install -y ./dist/Myshcemer-Linux.deb
+          mkdir check
+          xvfb-run -s '-screen 0 1280x800x24' bash -c 'myshcemer & p=$!; sleep 15; kill -0 $p; import -window root check/linux.png; kill $p'
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: check-linux, path: check/ }
+
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: flutter build macos --release
+      - name: Disk image
+        run: |
+          mkdir -p dist dmg check
+          ditto build/macos/Build/Products/Release/opora.app "dmg/Мышцемер.app"
+          codesign --verify --deep --strict "dmg/Мышцемер.app"
+          lipo -archs "dmg/Мышцемер.app/Contents/MacOS/opora"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Мышцемер -srcfolder dmg -format UDZO -ov dist/Myshcemer-macOS.dmg
+      - name: Start
+        run: |
+          open "dmg/Мышцемер.app"
+          sleep 15
+          pgrep -x opora
+          screencapture -x check/macos.png || true
+          pkill -x opora
+      - run: flutter build ios --release --no-codesign
+      - name: Unsigned IPA
+        run: |
+          mkdir Payload
+          ditto build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry dist/Myshcemer-iPhone.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: apple, path: dist/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: check-macos, path: check/ }
+
+  web:
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: build/web }
+      - id: deploy
+        uses: actions/deploy-pages@v4
