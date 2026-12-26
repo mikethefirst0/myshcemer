@@ -176,7 +176,7 @@ class SettingsScreen extends StatelessWidget {
                     if (await confirm(
                       context,
                       'Удалить все данные?',
-                      'Тесты, тренировки, комплексы и профиль исчезнут. Отменить нельзя.',
+                      'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.',
                       'Удалить',
                     )) {
                       nav.popUntil((r) => r.isFirst);
@@ -336,7 +336,7 @@ class HealthInfoScreen extends StatelessWidget {
         const Bullet('Не передаёт в Health Connect тесты, дневник боли и профиль.'),
         const SizedBox(height: 12),
         Text(
-          'Удаление записи на экране «Прогресс» удаляет её и из Health Connect. Тренировки, сделанные до включения, не переносятся.',
+          'Удаление записи на экране «Прогресс» или в настройках удаляет её и из Health Connect. Тренировки, сделанные до включения, не переносятся.',
           style: context.tt.bodySmall,
         ),
         const SizedBox(height: 16),

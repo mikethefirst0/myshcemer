@@ -234,6 +234,35 @@ void main() {
       expect(log, ['+${healthId(w)}', '-${healthId(w)}']);
     });
 
+    test('полное удаление убирает записи Health Connect и напоминания', () {
+      final s = fresh()
+        ..health = true
+        ..breaks.on = true
+        ..retest = true;
+      final log = <String>[];
+      Store.onWorkout = (w, added) => log.add('${added ? '+' : '-'}${healthId(w)}');
+      final w = Workout(DateTime(2026, 12, 25, 9), 'Тест', 'program', 600, 40, []);
+      s.addWorkout(w);
+      log.clear();
+      s.reset();
+      expect(log, ['-${healthId(w)}']);
+      expect(s.health, isFalse);
+      expect(s.workouts, isEmpty);
+      expect(s.reminders, isEmpty);
+    });
+
+    test('полное удаление не трогает Health Connect, если запись выключена', () {
+      final s = fresh();
+      final log = <String>[];
+      Store.onWorkout = (w, added) => log.add('${added ? '+' : '-'}${healthId(w)}');
+      final w = Workout(DateTime(2026, 12, 25, 9), 'Тест', 'program', 600, 40, []);
+      s.addWorkout(w);
+      s.reset();
+      expect(log.where((e) => e.startsWith('-')), isEmpty);
+      expect(s.health, isFalse);
+      expect(s.workouts, isEmpty);
+    });
+
     test('виджет: приглашение, план дня, сделано', () {
       final a = Store(ru);
       expect(a.homeWidget['text'], 'Откройте, чтобы начать');

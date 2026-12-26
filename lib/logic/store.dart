@@ -174,6 +174,14 @@ class Store extends ChangeNotifier {
   }
 
   void reset() {
+    if (health) {
+      for (final w in workouts) {
+        onWorkout?.call(w, false);
+      }
+    }
+    health = false;
+    breaks = Breaks();
+    retest = false;
     profile = Profile();
     onboarded = false;
     start = null;
