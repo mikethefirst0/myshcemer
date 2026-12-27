@@ -77,6 +77,32 @@ String? painZoneForExercise(Exercise e) {
 
 String? painZoneForTest(MuscleTest t) => painZoneForMuscles(t.muscles);
 
+/// Все зоны дневника, на которые нагружает упражнение: ограничения и мышцы.
+Set<String> painZonesForExercise(Exercise e) {
+  final out = <String>{
+    for (final z in e.caut)
+      if (painZones.contains(z)) z,
+  };
+  for (final m in [...e.primary, ...e.secondary]) {
+    final z = _muscleZones[m];
+    if (z != null) out.add(z);
+  }
+  return out;
+}
+
+/// Самая строгая действующая отметка боли среди зон упражнения.
+/// null — боли нет; stop важнее reduce.
+({String zone, PainState state})? activePainFor(Exercise e, Map<String, ZonePain> pain) {
+  ({String zone, PainState state})? reduced;
+  for (final z in painZonesForExercise(e)) {
+    final p = pain[z];
+    if (p == null || !p.active) continue;
+    if (p.state == PainState.stop) return (zone: z, state: p.state);
+    if (p.state == PainState.reduce) reduced ??= (zone: z, state: p.state);
+  }
+  return reduced;
+}
+
 /// mild: до 2, нагрузка прежняя. reduce: 3–5, доза меньше. stop: от 6 или боль растёт.
 enum PainState { none, mild, reduce, stop }
 

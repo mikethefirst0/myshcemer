@@ -23,7 +23,13 @@ void openArticle(BuildContext context, String id) {
 }
 
 /// Отметка боли: зона и уровень 0–10.
-Future<void> showPainSheet(BuildContext context, {String? zone, String? about, int? initialLevel}) {
+Future<void> showPainSheet(
+  BuildContext context, {
+  String? zone,
+  String? about,
+  int? initialLevel,
+  VoidCallback? onUndo,
+}) {
   final s = Store.I;
   final now = DateTime.now();
   int defaultLevel(String v) {
@@ -100,7 +106,12 @@ Future<void> showPainSheet(BuildContext context, {String? zone, String? about, i
                     final saved = s.pains.last;
                     final text = painText(s.pain[z]!);
                     Navigator.pop(c);
-                    if (context.mounted) undo(context, text, () => s.undoPain(saved, old, at));
+                    if (context.mounted) {
+                      undo(context, text, () {
+                        s.undoPain(saved, old, at);
+                        onUndo?.call();
+                      });
+                    }
                   },
                   child: const Text('Сохранить'),
                 ),

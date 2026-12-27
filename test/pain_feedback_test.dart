@@ -305,4 +305,400 @@ void main() {
     expect(t.getSize(sheetButton('Сохранить')).height, greaterThanOrEqualTo(48));
     expect(t.takeException(), isNull);
   });
+
+  test('exercise pain zones include restrictions and loaded muscles', () {
+    final c = Content.I;
+    expect(painZonesForExercise(c.exercises['chin_tuck']!), contains('neck'));
+    expect(painZonesForExercise(c.exercises['wall_slide']!), contains('shoulder'));
+    expect(painZonesForExercise(c.exercises['squat']!), containsAll(['knee', 'hip', 'back']));
+  });
+
+  test('active exercise pain prefers stop over reduce and ignores stale notes', () async {
+    Store.I = Store(Content.I)..saveFailed = false;
+    await Store.I.load();
+    final squat = Content.I.exercises['squat']!;
+    expect(activePainFor(squat, const {}), isNull);
+
+    Store.I.setPain('knee', 4, DateTime.now());
+    expect(activePainFor(squat, Store.I.pain)?.zone, 'knee');
+    expect(activePainFor(squat, Store.I.pain)?.state, PainState.reduce);
+
+    Store.I.setPain('hip', 7, DateTime.now());
+    expect(activePainFor(squat, Store.I.pain)?.zone, 'hip');
+    expect(activePainFor(squat, Store.I.pain)?.state, PainState.stop);
+
+    SharedPreferences.setMockInitialValues({});
+    Store.I = Store(Content.I)..saveFailed = false;
+    await Store.I.load();
+    Store.I.setPain('knee', 7, DateTime.now().subtract(const Duration(days: 30)));
+    expect(Store.I.pain['knee']!.active, isFalse);
+    expect(activePainFor(squat, Store.I.pain), isNull);
+  });
+
+  testWidgets('strong pain removes remaining exercises for that zone from the session', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final squat = c.exercises['squat']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 2, 6, 'test'), PlanItem(squat, 1, 8, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+      text: 2,
+    );
+    Store.I.setPain('neck', 7, DateTime.now());
+    await settle(t);
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    expect(find.text('7 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(find.textContaining('убраны из тренировки'), findsOneWidget);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'squat']);
+    expect(find.text(nod.name), findsNothing);
+
+    // Give the undo snackbar time to close so it stops covering the bottom button.
+    await t.pump(const Duration(seconds: 8));
+    await settle(t);
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Нормально'));
+    await t.tap(find.text('Нормально'));
+    await settle(t);
+
+    expect(find.text('Тренировка записана'), findsOneWidget);
+    expect(Store.I.workouts.single.items.map((x) => x.id), ['chin_tuck', 'squat']);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('moderate pain eases remaining exercises for that zone by a set', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final squat = c.exercises['squat']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 3, 9, 'test'), PlanItem(squat, 3, 10, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    expect(find.text('4 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pains.single.level, 4);
+    expect(Store.I.pain['neck']!.state, PainState.reduce);
+    expect(find.text('2 из 3'), findsOneWidget);
+    expect(find.textContaining('полегче'), findsOneWidget);
+    await reveal(t, find.text('Подход 1 из 2'));
+    final items = Store.I.active!.items;
+    expect(items[1].id, 'nod_lift');
+    expect(items[1].sets, 2);
+    expect(items[1].target, 6);
+    expect(items[2].sets, 3);
+    expect(items[2].target, 10);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('undo after strong pain restores the removed exercises in the session', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final squat = c.exercises['squat']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 1, 6, 'test'), PlanItem(squat, 1, 8, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+      text: 2,
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    await reveal(t, find.byType(Slider));
+    await t.drag(find.byType(Slider), const Offset(400, 0));
+    await settle(t);
+    expect(find.text('10 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pain['neck']!.state, PainState.stop);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(find.textContaining('убраны из тренировки'), findsOneWidget);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'squat']);
+
+    expect(find.text('Вернуть'), findsOneWidget);
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+
+    expect(Store.I.pains, isEmpty);
+    expect(find.text('2 из 3'), findsOneWidget);
+    expect(find.textContaining('убраны из тренировки'), findsNothing);
+    expect(find.text(nod.name), findsWidgets);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'nod_lift', 'squat']);
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Нормально'));
+    await t.tap(find.text('Нормально'));
+    await settle(t);
+    expect(find.text('3 из 3'), findsOneWidget);
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Нормально'));
+    await t.tap(find.text('Нормально'));
+    await settle(t);
+
+    expect(find.text('Тренировка записана'), findsOneWidget);
+    expect(Store.I.workouts.single.items.map((x) => x.id), ['chin_tuck', 'nod_lift', 'squat']);
+    expect(Store.I.workouts.single.items.first.feedback, 'pain');
+    expect(find.textContaining('убраны из тренировки'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('undo after moderate pain restores the eased doses', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final squat = c.exercises['squat']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 3, 9, 'test'), PlanItem(squat, 3, 10, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    expect(find.text('4 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.active!.items[1].sets, 2);
+    expect(Store.I.active!.items[1].target, 6);
+
+    expect(find.text('Вернуть'), findsOneWidget);
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+
+    expect(Store.I.pains, isEmpty);
+    expect(find.textContaining('полегче'), findsNothing);
+    expect(find.text('2 из 3'), findsOneWidget);
+    expect(Store.I.active!.items[1].sets, 3);
+    expect(Store.I.active!.items[1].target, 9);
+    await reveal(t, find.text('Подход 1 из 3'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('moderate pain keeps an exercise already eased by the plan', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final eased = PlanItem(nod, 2, 6, 'test')..eased = 'neck';
+    await pumpScreen(t, Player(items: [PlanItem(chin, 1, 8, 'test'), eased], title: 'Проверка', kind: 'single'));
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    expect(find.text('4 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pain['neck']!.state, PainState.reduce);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(find.textContaining('полегче'), findsNothing);
+    expect(Store.I.active!.items[1].sets, 2);
+    expect(Store.I.active!.items[1].target, 6);
+
+    expect(find.text('Вернуть'), findsOneWidget);
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+
+    expect(Store.I.pains, isEmpty);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(find.textContaining('полегче'), findsNothing);
+    expect(Store.I.active!.items[1].sets, 2);
+    expect(Store.I.active!.items[1].target, 6);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('moderate pain keeps at least one set and lowers the target to the starting dose', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    await pumpScreen(
+      t,
+      Player(items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 1, 9, 'test')], title: 'Проверка', kind: 'single'),
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    expect(find.text('4 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pain['neck']!.state, PainState.reduce);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(find.textContaining('полегче'), findsOneWidget);
+    expect(Store.I.active!.items[1].sets, 1);
+    expect(Store.I.active!.items[1].target, 6);
+    await reveal(t, find.text('Подход 1 из 1'));
+    expect(find.text('Подход 1 из 0'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('pain in an unrelated zone leaves the session unchanged', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final squat = c.exercises['squat']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 2, 6, 'test'), PlanItem(squat, 1, 8, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    await t.ensureVisible(find.text('Запястье'));
+    await settle(t);
+    await t.tap(find.text('Запястье'));
+    await settle(t);
+    expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Запястье')).selected, isTrue);
+    expect(find.text('4 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pain['wrist']!.state, PainState.reduce);
+    expect(Store.I.pain['neck'], isNull);
+    expect(find.text('2 из 3'), findsOneWidget);
+    expect(find.textContaining('убраны из тренировки'), findsNothing);
+    expect(find.textContaining('полегче'), findsNothing);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'nod_lift', 'squat']);
+    expect(Store.I.active!.items.map((x) => x.sets), [1, 2, 1]);
+
+    expect(find.text('Вернуть'), findsOneWidget);
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+
+    expect(Store.I.pains, isEmpty);
+    expect(find.text('2 из 3'), findsOneWidget);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'nod_lift', 'squat']);
+    expect(Store.I.active!.items.map((x) => x.sets), [1, 2, 1]);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('undo after strong pain keeps a started exercise in place', (t) async {
+    final c = Content.I;
+    final chin = c.exercises['chin_tuck']!;
+    final nod = c.exercises['nod_lift']!;
+    final breath = c.exercises['breath']!;
+    await pumpScreen(
+      t,
+      Player(
+        items: [PlanItem(chin, 1, 8, 'test'), PlanItem(nod, 1, 6, 'test'), PlanItem(breath, 1, 120, 'test')],
+        title: 'Проверка',
+        kind: 'single',
+      ),
+    );
+
+    await reveal(t, find.text('Подход сделан'));
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await reveal(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+    await reveal(t, find.byType(Slider));
+    await t.drag(find.byType(Slider), const Offset(400, 0));
+    await settle(t);
+    expect(find.text('10 из 10'), findsOneWidget);
+    await reveal(t, sheetButton('Сохранить'));
+    await t.tap(sheetButton('Сохранить'));
+    await settle(t);
+
+    expect(Store.I.pain['neck']!.state, PainState.stop);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'breath']);
+
+    // The undo snackbar covers the bottom controls, so keep its action and let the snackbar close first.
+    final undo = t.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed;
+    await t.pump(const Duration(seconds: 8));
+    await settle(t);
+
+    await reveal(t, find.text('Таймер'));
+    await t.tap(find.text('Таймер'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Сбросить'), findsOneWidget);
+
+    undo();
+    await settle(t);
+
+    expect(Store.I.pains, isEmpty);
+    expect(find.text('3 из 3'), findsOneWidget);
+    expect(find.textContaining('убраны из тренировки'), findsNothing);
+    expect(Store.I.active!.items.map((x) => x.id), ['chin_tuck', 'nod_lift', 'breath']);
+    expect(Store.I.active!.items.map((x) => x.sets), [1, 1, 1]);
+    expect(Store.I.active!.index, 2);
+
+    await reveal(t, find.text('Сбросить'));
+    await t.tap(find.text('Сбросить'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.takeException(), isNull);
+  });
 }

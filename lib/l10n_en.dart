@@ -820,6 +820,8 @@ const en = <String, String>{
   'Разрешение на уведомления отключено. Напоминания не придут, пока вы его не включите.': 'Notification permission is off. Reminders will not arrive until you turn it on.',
   'Открыть настройки уведомлений': 'Open notification settings',
   'Открыть настройки уведомлений не удалось': 'Could not open notification settings',
+  'Из-за боли упражнения на эту зону убраны из тренировки': 'Because of pain, exercises for this area are removed from the workout',
+  'Из-за боли оставшиеся упражнения на эту зону полегче: на подход меньше': 'Because of pain, the remaining exercises for this area are easier: one set fewer',
 };
 
 const enPlural = <String, (String, String)>{
