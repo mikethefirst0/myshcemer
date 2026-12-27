@@ -15,6 +15,18 @@ void toast(BuildContext c, String s) => ScaffoldMessenger.of(c)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(s)));
 
+/// Сообщение снизу с кнопкой «Вернуть» на шесть секунд.
+void undo(BuildContext c, String text, VoidCallback f) => ScaffoldMessenger.of(c)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(text),
+      persist: false,
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(label: tr('Вернуть'), onPressed: f),
+    ),
+  );
+
 Future<void> openUrl(BuildContext c, String u) async {
   var ok = false;
   try {
@@ -23,7 +35,7 @@ Future<void> openUrl(BuildContext c, String u) async {
   if (!ok && c.mounted) toast(c, 'Не удалось открыть: $u');
 }
 
-Future<bool> confirm(BuildContext c, String title, String text, String yes) async =>
+Future<bool> confirm(BuildContext c, String title, String text, String yes, {bool danger = false}) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
@@ -31,7 +43,11 @@ Future<bool> confirm(BuildContext c, String title, String text, String yes) asyn
         content: Text(text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(yes)),
+          FilledButton(
+            style: danger ? FilledButton.styleFrom(backgroundColor: d.cs.error, foregroundColor: d.cs.onError) : null,
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(yes),
+          ),
         ],
       ),
     ) ??
@@ -58,6 +74,7 @@ class PageBody extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: padding,
       children: [
         for (final w in children)

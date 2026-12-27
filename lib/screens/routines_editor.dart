@@ -46,7 +46,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
     final at = r.items.indexOf(i);
     if (at < 0) return;
     _edit(() => r.items.removeAt(at));
-    _undo(context, 'Упражнение убрано', () {
+    undo(context, 'Упражнение убрано', () {
       r.items.insert(math.min(at, r.items.length), i);
       if (mounted) setState(() {});
       Store.I.changed();
@@ -74,7 +74,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
       case 'del':
         final at = Store.I.routines.indexOf(r);
         final messenger = context;
-        _undo(messenger, 'Комплекс «${r.name}» удалён', () {
+        undo(messenger, 'Комплекс «${r.name}» удалён', () {
           Store.I.routines.insert(math.min(math.max(0, at), Store.I.routines.length), r);
           Store.I.changed();
         });
@@ -198,7 +198,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
             onAction: () {
               final old = [...r.items];
               _edit(() => r.items = [for (final i in arrange(l)) i.src!]);
-              _undo(context, 'Разминка первой, затем крупные мышцы, удержания в конце', () {
+              undo(context, 'Разминка первой, затем крупные мышцы, удержания в конце', () {
                 r.items = old;
                 if (mounted) setState(() {});
                 Store.I.changed();
@@ -502,4 +502,3 @@ class _Days extends StatelessWidget {
     ],
   );
 }
-

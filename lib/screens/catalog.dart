@@ -63,6 +63,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Каталог')),
       body: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -74,6 +75,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       child: TextField(
                         controller: _tc,
                         onChanged: (v) => setState(() => _q = v),
+                        onSubmitted: (_) => FocusScope.of(context).unfocus(),
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
                           hintText: tr('Название или мышца'),
@@ -149,6 +151,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   n == 0 ? 'Ничего не нашлось. Уберите часть фильтров.' : 'Найдено: $n',
                   style: context.tt.bodySmall,
                 ),
+                if (n == 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _reset,
+                        icon: const Icon(Icons.filter_alt_off_outlined, size: 19),
+                        label: const Text('Сбросить фильтры'),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -179,6 +193,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ],
       ),
     );
+  }
+
+  void _reset() {
+    _tc.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _q = '';
+      _region = '';
+      _ctx = '';
+      _target = '';
+      _eq.clear();
+      _type.clear();
+      _lvl = 0;
+      _mine = false;
+    });
   }
 
   void _filters() {

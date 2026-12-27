@@ -439,6 +439,14 @@ class Store extends ChangeNotifier {
     onWorkout?.call(w, false);
   }
 
+  /// Возвращает удалённую запись на прежнее место.
+  void restoreWorkout(Workout w, int index) {
+    if (workouts.contains(w)) return;
+    workouts.insert(index.clamp(0, workouts.length), w);
+    changed();
+    onWorkout?.call(w, true);
+  }
+
   /// План на день вперёд, если до него приложение не откроют: тренировок и отметок боли не прибавится,
   /// поэтому меняются только неделя программы и давность боли.
   Map<String, String> _widgetDay(DateTime d) {

@@ -77,7 +77,6 @@ void _sync() {
 }
 
 final _nav = GlobalKey<NavigatorState>();
-final _shell = GlobalKey<ShellState>();
 
 String? _sent;
 void _remind() {
@@ -92,7 +91,7 @@ void openLink(String id) {
   if (id == '@today' || id == '@test') {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nav.currentState?.popUntil((r) => r.isFirst);
-      _shell.currentState?.tab(0);
+      shellKey.currentState?.tab(0);
     });
     WidgetsBinding.instance.scheduleFrame();
     return;
@@ -147,7 +146,7 @@ class OporaApp extends StatelessWidget {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       },
-      home: Store.I.onboarded ? Shell(key: _shell) : const Onboarding(),
+      home: Store.I.onboarded ? Shell(key: shellKey) : const Onboarding(),
     );
   }
 }

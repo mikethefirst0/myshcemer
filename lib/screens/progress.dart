@@ -149,8 +149,12 @@ class ProgressScreen extends StatelessWidget {
       tooltip: tr('Удалить'),
       icon: const Icon(Icons.delete_outline),
       onPressed: () async {
-        if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить')) {
+        if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить', danger: true)) {
+          final at = Store.I.workouts.indexOf(w);
           Store.I.deleteWorkout(w);
+          if (context.mounted) {
+            undo(context, 'Запись удалена', () => Store.I.restoreWorkout(w, at));
+          }
         }
       },
     ),

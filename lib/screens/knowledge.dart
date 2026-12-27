@@ -17,79 +17,150 @@ String? articleAnim(Article a) {
   return null;
 }
 
-class KnowledgeScreen extends StatelessWidget {
+class KnowledgeScreen extends StatefulWidget {
   const KnowledgeScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Знания'),
-      actions: [
-        IconButton(
-          tooltip: tr('Настройки'),
-          onPressed: () => go(context, const SettingsScreen()),
-          icon: const Icon(Icons.settings_outlined),
-        ),
-        const SizedBox(width: 6),
-      ],
-    ),
-    body: PageBody(
+  State<KnowledgeScreen> createState() => _KnowledgeScreenState();
+}
+
+class _KnowledgeScreenState extends State<KnowledgeScreen> {
+  final _tc = TextEditingController();
+  String _q = '';
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _tc.clear();
+    setState(() => _q = '');
+  }
+
+  static bool _hit(Article a, String q) {
+    if (a.title.toLowerCase().contains(q) || a.sub.toLowerCase().contains(q)) return true;
+    for (final b in a.blocks) {
+      if (b.length > 1 && const {'p', 'h', 'li'}.contains(b[0]) && b[1].toLowerCase().contains(q)) return true;
+    }
+    return false;
+  }
+
+  Widget _card(BuildContext context, Article a) => AppCard(
+    padding: const EdgeInsets.all(10),
+    onTap: () => go(context, ArticleScreen(a)),
+    child: Row(
       children: [
-        for (final (k, n) in const [
-          ('method', 'Решить проблему'),
-          ('guide', 'Осанка, ходьба, бег'),
-          ('science', 'Как устроена программа'),
-        ]) ...[
-          H(n),
-          for (final a in Content.I.articles.where((a) => a.kind == k))
-            AppCard(
-              padding: const EdgeInsets.all(10),
-              onTap: () => go(context, ArticleScreen(a)),
-              child: Row(
-                children: [
-                  if (articleAnim(a) case final x?)
-                    AnimThumb(x, size: 84)
-                  else
-                    const Padding(padding: EdgeInsets.all(4), child: IconBox(Icons.menu_book_outlined, size: 52)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(a.title, style: context.tt.titleSmall),
-                        const SizedBox(height: 3),
-                        Text(a.sub, style: context.tt.bodySmall),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        const H('Литература'),
-        AppCard(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+        if (articleAnim(a) case final x?)
+          AnimThumb(x, size: 84)
+        else
+          const Padding(padding: EdgeInsets.all(4), child: IconBox(Icons.menu_book_outlined, size: 52)),
+        const SizedBox(width: 14),
+        Expanded(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (g, n, s) in const [
-                ('ru', 'На русском', 'Учебники и клинические рекомендации'),
-                ('en', 'На английском', 'Учебники и руководства'),
-                ('ev', 'Исследования', 'На чём основаны советы и нормы'),
-              ])
-                ListTile(
-                  title: Text(
-                    '${tr(n)} (${Content.I.refs.values.where((r) => r.group == g).length})',
-                    style: context.tt.titleSmall,
-                  ),
-                  subtitle: Text(s, style: context.tt.bodySmall),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => go(context, RefsScreen(g, n)),
-                ),
+              Text(a.title, style: context.tt.titleSmall),
+              const SizedBox(height: 3),
+              Text(a.sub, style: context.tt.bodySmall),
             ],
           ),
         ),
       ],
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    const sections = [
+      ('method', 'Решить проблему'),
+      ('guide', 'Осанка, ходьба, бег'),
+      ('science', 'Как устроена программа'),
+    ];
+    final q = _q.trim().toLowerCase();
+    final found = q.isEmpty ? Content.I.articles : Content.I.articles.where((a) => _hit(a, q)).toList();
+    final list = <Widget>[];
+    for (final (k, n) in sections) {
+      final arts = found.where((a) => a.kind == k).toList();
+      if (arts.isEmpty) continue;
+      list
+        ..add(H(n))
+        ..addAll(arts.map((a) => _card(context, a)));
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Знания'),
+        actions: [
+          IconButton(
+            tooltip: tr('Настройки'),
+            onPressed: () => go(context, const SettingsScreen()),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: PageBody(
+        children: [
+          TextField(
+            controller: _tc,
+            onChanged: (v) => setState(() => _q = v),
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: tr('Поиск по статьям'),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _q.isEmpty
+                  ? null
+                  : IconButton(tooltip: tr('Очистить'), onPressed: _clear, icon: const Icon(Icons.close)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (q.isNotEmpty && found.isEmpty) ...[
+            Text('Ничего не нашлось. Попробуйте другой запрос.', style: context.tt.bodyLarge),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _clear,
+                icon: const Icon(Icons.search_off, size: 19),
+                label: const Text('Очистить'),
+              ),
+            ),
+          ],
+          if (q.isNotEmpty && found.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Найдено: ${found.length}', style: context.tt.bodySmall),
+            ),
+          ...list,
+          if (q.isEmpty) ...[
+            const H('Литература'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  for (final (g, n, s) in const [
+                    ('ru', 'На русском', 'Учебники и клинические рекомендации'),
+                    ('en', 'На английском', 'Учебники и руководства'),
+                    ('ev', 'Исследования', 'На чём основаны советы и нормы'),
+                  ])
+                    ListTile(
+                      title: Text(
+                        '${tr(n)} (${Content.I.refs.values.where((r) => r.group == g).length})',
+                        style: context.tt.titleSmall,
+                      ),
+                      subtitle: Text(s, style: context.tt.bodySmall),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => go(context, RefsScreen(g, n)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class RefsScreen extends StatelessWidget {

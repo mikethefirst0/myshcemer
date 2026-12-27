@@ -178,6 +178,7 @@ class SettingsScreen extends StatelessWidget {
                       'Удалить все данные?',
                       'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.',
                       'Удалить',
+                      danger: true,
                     )) {
                       nav.popUntil((r) => r.isFirst);
                       s.reset();
@@ -304,7 +305,15 @@ class SettingsScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     if (text == null) return toast(context, 'Файл прочитать не удалось');
-    if (!await confirm(context, 'Восстановить данные?', 'Текущие результаты будут заменены.', 'Заменить')) return;
+    if (!await confirm(
+      context,
+      'Восстановить данные?',
+      'Текущие результаты будут заменены.',
+      'Заменить',
+      danger: true,
+    )) {
+      return;
+    }
     try {
       Store.I.importJson(text);
       await Host.setName(Store.I.name);

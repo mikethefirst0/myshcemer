@@ -29,17 +29,6 @@ part 'routines_sheets.dart';
 int _min(Iterable<PlanItem> l) => math.max(1, (secondsOf(l) / 60).round());
 String _count(int n) => plural(n, 'упражнение', 'упражнения', 'упражнений');
 
-void _undo(BuildContext c, String text, VoidCallback f) => ScaffoldMessenger.of(c)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(
-    SnackBar(
-      content: Text(text),
-      persist: false,
-      duration: const Duration(seconds: 6),
-      action: SnackBarAction(label: tr('Вернуть'), onPressed: f),
-    ),
-  );
-
 /// Запуск комплекса. Упражнения на паузе из-за боли пропускаются.
 void startRoutine(BuildContext context, Routine r) {
   final p = Store.I.planner;

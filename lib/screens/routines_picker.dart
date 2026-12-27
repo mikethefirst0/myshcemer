@@ -45,6 +45,17 @@ class _PickerScreenState extends State<PickerScreen> {
     return l..sort((a, b) => near(a) != near(b) ? near(a) - near(b) : idx[a.id]! - idx[b.id]!);
   }
 
+  void _reset() {
+    _tc.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _q = '';
+      _region = '';
+      _ctx = '';
+      _gear = true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = _list, x = widget.instead;
@@ -66,6 +77,7 @@ class _PickerScreenState extends State<PickerScreen> {
               child: TextField(
                 controller: _tc,
                 onChanged: (v) => setState(() => _q = v),
+                onSubmitted: (_) => FocusScope.of(context).unfocus(),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: tr('Название или мышца'),
@@ -107,8 +119,31 @@ class _PickerScreenState extends State<PickerScreen> {
           ]),
           Expanded(
             child: l.isEmpty
-                ? Center(child: Text('Ничего не нашлось. Уберите часть фильтров.', style: context.tt.bodyMedium))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Ничего не нашлось. Уберите часть фильтров.',
+                            style: context.tt.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_q.isNotEmpty || _region.isNotEmpty || _ctx.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _reset,
+                              icon: const Icon(Icons.filter_alt_off_outlined, size: 19),
+                              label: const Text('Сбросить фильтры'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
                 : ListView.builder(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: l.length,
                     itemBuilder: (_, i) => Narrow(key: ValueKey(l[i].id), child: _row(context, l[i])),
@@ -186,4 +221,3 @@ class _PickerScreenState extends State<PickerScreen> {
     );
   }
 }
-
