@@ -9,6 +9,7 @@ import 'package:opora/logic/models.dart';
 import 'package:opora/logic/store.dart';
 import 'package:opora/main.dart';
 import 'package:opora/palette.dart';
+import 'package:opora/screens/test_run.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> settle(WidgetTester t) async {
@@ -197,5 +198,41 @@ void main() {
     await t.tap(find.text('Вернуть'));
     await settle(t);
     expect(Store.I.workouts.length, 1);
+  });
+
+  testWidgets('прогресс без записей предлагает проверку и тренировку', (t) async {
+    await boot(t);
+    await selectTab(t, 'Прогресс');
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    final toToday = find.widgetWithText(TextButton, 'К тренировке на сегодня');
+    final short = find.widgetWithText(FilledButton, 'Короткая');
+    await t.scrollUntilVisible(toToday, 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, 160));
+    await settle(t);
+
+    expect(
+      find.text('Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.'),
+      findsOneWidget,
+    );
+    expect(short, findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Полная'), findsOneWidget);
+    expect(toToday, findsOneWidget);
+
+    await t.tap(short.hitTestable());
+    await settle(t);
+    expect(find.byType(TestRun), findsOneWidget);
+
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.byType(TestRun), findsNothing);
+    await t.scrollUntilVisible(toToday, 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, 160));
+    await settle(t);
+    await t.tap(toToday.hitTestable());
+    await settle(t);
+    expect(tab(t), 0);
+    expect(find.text('Проверьте мышцы'), findsOneWidget);
   });
 }

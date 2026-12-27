@@ -314,4 +314,28 @@ void main() {
     await scrollTo(t, find.text('Tests and workouts are off until you see a doctor.'));
     expect(find.text('Tests and workouts are off until you see a doctor.'), findsOneWidget);
   });
+
+  testWidgets('прогресс при ограничении показывает баннер и не предлагает старт', (t) async {
+    await boot(t);
+    Store.I
+      ..redFlags = true
+      ..changed();
+    await settle(t);
+    await selectTab(t, 'Прогресс');
+
+    await scrollTo(t, find.text(bannerText));
+    expect(find.text(bannerText), findsOneWidget);
+    expect(find.text('Здесь появятся тренировки и результаты тестов.'), findsOneWidget);
+    expect(find.text('Короткая'), findsNothing);
+    expect(find.text('Полная'), findsNothing);
+    expect(find.text('К тренировке на сегодня'), findsNothing);
+
+    final open = find.widgetWithText(OutlinedButton, 'Открыть «Знания»');
+    await scrollTo(t, open);
+    expect(open, findsOneWidget);
+    await t.tap(open);
+    await settle(t);
+    expect(tab(t), 4);
+    expect(find.text('Решить проблему'), findsOneWidget);
+  });
 }
