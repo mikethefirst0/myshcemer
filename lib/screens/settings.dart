@@ -21,6 +21,11 @@ Future<void> openGearSettings(BuildContext c) async {
   await go<void>(c, const _Edit(true));
 }
 
+/// Открывает Health Connect и объясняет, если система не дала это сделать.
+Future<void> openHealth(BuildContext c) async {
+  if (!await Host.healthOpen() && c.mounted) toast(c, 'Health Connect открыть не удалось');
+}
+
 /// Сохраняет файл копии и запоминает, когда сняты данные. Если файл сохранить не удалось,
 /// кладёт копию в буфер обмена. Используется в настройках и в напоминании на экране «Сегодня».
 Future<void> saveBackup(BuildContext context) async {
@@ -143,6 +148,26 @@ class SettingsScreen extends StatelessWidget {
                       s.health,
                       (v) => _health(context, v),
                     ),
+                    if (s.health && s.healthFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Не удалось обновить Health Connect. Проверьте разрешение.',
+                              style: context.tt.bodySmall?.copyWith(color: context.cs.error),
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () => openHealth(context),
+                                child: const Text('Открыть Health Connect'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     _row(
                       context,
                       'Что записывается',
@@ -309,6 +334,7 @@ class SettingsScreen extends StatelessWidget {
     final s = Store.I;
     if (!on) {
       s.health = false;
+      s.healthFailed = false;
       return s.changed();
     }
     var st = await Host.health();
@@ -319,6 +345,7 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
     if (st == 'on') {
       s.health = true;
+      s.healthFailed = false;
       s.changed();
     }
     toast(context, switch (st) {
@@ -410,12 +437,7 @@ class HealthInfoScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (Host.android)
-          OutlinedButton(
-            onPressed: () async {
-              if (!await Host.healthOpen() && context.mounted) toast(context, 'Health Connect открыть не удалось');
-            },
-            child: const Text('Открыть Health Connect'),
-          ),
+          OutlinedButton(onPressed: () => openHealth(context), child: const Text('Открыть Health Connect')),
       ],
     ),
   );

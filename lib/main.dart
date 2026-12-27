@@ -140,10 +140,7 @@ Future<void> _boot() async {
   Store.I.wall = await Host.accent();
   _wire();
   // Разрешение могли отозвать в настройках Health Connect, пока приложение закрыто.
-  if (Store.I.health && await Host.health() != 'on') {
-    Store.I.health = false;
-    Store.I.changed();
-  }
+  await Store.I.recheckHealth();
 }
 
 /// Подключает синхронизацию плана, напоминаний, виджета и языка. Повтор после сбоя не дублирует подписки.
@@ -158,6 +155,7 @@ void _wire() {
   // Язык приложения могли сменить в настройках телефона.
   _life = AppLifecycleListener(
     onResume: () {
+      Store.I.recheckHealth();
       Store.I.syncLang();
       _sync();
     },
@@ -176,13 +174,14 @@ class _Locales with WidgetsBindingObserver {
 
 final _locales = _Locales();
 
-void _health(Workout w, bool added) {
+Future<void> _health(Workout w, bool added) async {
   if (!Store.I.health) return;
-  if (added) {
-    Host.healthWrite(jsonEncode(healthRecord(w, Store.I.profile.weight)));
-  } else {
-    Host.healthDelete(healthId(w));
-  }
+  final ok = added
+      ? await Host.healthWrite(jsonEncode(healthRecord(w, Store.I.profile.weight)))
+      : await Host.healthDelete(healthId(w));
+  // Пока шёл ответ, запись могли выключить или данные сбросить: устаревшая ошибка не нужна.
+  if (!Store.I.health) return;
+  Store.I.healthResult(ok);
 }
 
 String? _shown;

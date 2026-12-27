@@ -801,6 +801,7 @@ const en = <String, String>{
   'Не удалось загрузить данные приложения.': 'Could not load the app data.',
   'Проверьте подключение к интернету и попробуйте ещё раз.': 'Check your internet connection and try again.',
   'Повторить': 'Try again',
+  'Не удалось обновить Health Connect. Проверьте разрешение.': 'Could not update Health Connect. Check the permission.',
 };
 
 const enPlural = <String, (String, String)>{

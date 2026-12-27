@@ -72,6 +72,9 @@ class Store extends ChangeNotifier {
   /// Записывать тренировки в Health Connect.
   bool health = false;
 
+  /// Последняя запись или удаление в Health Connect не удались. Живёт до успешного ответа, выключения или перезапуска.
+  bool healthFailed = false;
+
   /// Язык: sys, ru, en.
   String langPref = 'sys';
 
@@ -166,6 +169,7 @@ class Store extends ChangeNotifier {
     breaks = Breaks.fromJson(j['breaks']);
     retest = j['retest'] ?? false;
     health = j['health'] ?? false;
+    healthFailed = false;
     langPref = j['lang'] ?? 'sys';
     langSync = j['langSync'] ?? false;
     seen = j['seen'] ?? '';
@@ -239,6 +243,7 @@ class Store extends ChangeNotifier {
       }
     }
     health = false;
+    healthFailed = false;
     breaks = Breaks();
     retest = false;
     profile = Profile();
@@ -287,6 +292,21 @@ class Store extends ChangeNotifier {
       }
     }
     return true;
+  }
+
+  /// Итог записи или удаления в Health Connect. В копию и на диск не попадает.
+  void healthResult(bool ok) {
+    if (healthFailed == !ok) return;
+    healthFailed = !ok;
+    notifyListeners();
+  }
+
+  /// Сверяет доступ к Health Connect с системой: при запуске и при возврате в приложение.
+  Future<void> recheckHealth() async {
+    if (!health || await Host.health() == 'on') return;
+    health = false;
+    healthFailed = false;
+    changed();
   }
 
   /// Выбор языка человеком. С Android 13 он же уходит в настройки системы, и главный язык хранится там.

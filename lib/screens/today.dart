@@ -100,6 +100,18 @@ class TodayScreen extends StatelessWidget {
       children: [
         if (s.saveFailed)
           const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+        if (s.health && s.healthFailed)
+          Warn(
+            const ['Не удалось обновить Health Connect. Проверьте разрешение.'],
+            action: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => openHealth(context),
+                icon: const Icon(Icons.open_in_new_rounded, size: 19),
+                label: const Text('Открыть Health Connect'),
+              ),
+            ),
+          ),
         if (s.redFlags) const SafetyBanner(),
         if (s.seen != appVersion) const _News(),
         // Карточку новинок и напоминание о копии не показываем одной стопкой.
