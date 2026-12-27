@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opora/data/content.dart';
+import 'package:opora/logic/active.dart';
 import 'package:opora/logic/models.dart';
 import 'package:opora/logic/scoring.dart';
 import 'package:opora/logic/store.dart';
@@ -187,6 +188,58 @@ void main() {
     expect(n.report(), contains('25 с'));
   });
 
+  test('отмена смены акцента плана восстанавливает список и план', () {
+    final s = store();
+    expect(s.focus, isEmpty);
+    expect(s.planner.weak, isEmpty);
+
+    s.toggleFocus(['tibpost', 'gmed']);
+    expect(s.focus, ['tibpost', 'gmed']);
+    expect(s.planner.weak, ['tibpost', 'gmed']);
+
+    final before = [...s.focus];
+    s.toggleFocus(['tibpost']);
+    expect(s.focus, ['gmed']);
+
+    s.restoreFocus(before);
+    expect(s.focus, ['tibpost', 'gmed']);
+    expect(s.toJson()['focus'], ['tibpost', 'gmed']);
+    expect(s.planner.weak, ['tibpost', 'gmed']);
+
+    s.restoreFocus([]);
+    expect(s.focus, isEmpty);
+    expect(s.toJson()['focus'], isEmpty);
+    expect(s.planner.weak, isEmpty);
+  });
+
+  test('программа на каждый день включается и выключается без лишних уведомлений', () {
+    final s = store();
+    var calls = 0;
+    s.addListener(() => calls++);
+
+    s.setPinned('chin_tuck', false);
+    expect(s.pinned, isEmpty);
+    expect(calls, 0);
+
+    s.setPinned('chin_tuck', true);
+    expect(s.pinned, ['chin_tuck']);
+    expect(s.toJson()['pinned'], ['chin_tuck']);
+    expect(calls, 1);
+
+    s.setPinned('chin_tuck', true);
+    expect(calls, 1);
+
+    s.togglePin('chin_tuck');
+    expect(s.pinned, isEmpty);
+    expect(calls, 2);
+
+    s.setPinned('chin_tuck', true);
+    s.setPinned('chin_tuck', false);
+    expect(s.pinned, isEmpty);
+    expect(s.toJson()['pinned'], isEmpty);
+    expect(calls, 4);
+  });
+
   test('удаление и возврат результата теста пересчитывают последний замер', () {
     final s = store();
     final now = DateTime.now();
@@ -255,6 +308,181 @@ void main() {
     expect(s.pains.length, 2);
     expect(s.pains[0], same(old));
     expect(s.pains[1], same(back));
+  });
+
+  test('отмена полного удаления возвращает все данные и записи Health Connect', () async {
+    final ex = c.exercises.keys.first, ex2 = c.exercises.keys.elementAt(1);
+    final muscle = c.muscles.keys.first;
+    final now = DateTime.now();
+    final draft = ActiveWorkout(
+      started: now,
+      at: now,
+      title: 'Черновик',
+      kind: 'quick',
+      items: [ActiveItem(ex, 1, 10, '', 0, null, null)],
+      elapsed: 5,
+    );
+    final s = Store(c);
+    await s.load();
+    s
+      ..profile = Profile(birthYear: 1980, weight: 82, days: 4, minutes: 40)
+      ..onboarded = true
+      ..redFlags = true
+      ..theme = 'dark'
+      ..palette = 'forest'
+      ..black = true
+      ..name = 'ru'
+      ..voice = true
+      ..beeps = false
+      ..chain = false
+      ..breaks = Breaks(on: true)
+      ..retest = true
+      ..health = true
+      ..langPref = 'ru'
+      ..seen = '1.5.0'
+      ..start = now.subtract(const Duration(days: 40))
+      ..tests.add(TestResult('t_dnf', now.subtract(const Duration(days: 2)), 12, 11, false))
+      ..workouts.add(Workout(now.subtract(const Duration(days: 1)), 'Утро', 'program', 900, 60, []))
+      ..progress[ex] = Progress(12, ease: 1, kg: 10)
+      ..swaps[ex] = ex2
+      ..focus.add(muscle)
+      ..pinned.add(ex)
+      ..routines.add(Routine('r1', 'Мой', [RoutineItem(ex, 2, 10, 60, 5)]))
+      ..pains.add(PainNote(now.subtract(const Duration(days: 1)), 'knee', 3))
+      ..active = draft
+      ..copied = now.subtract(const Duration(days: 3))
+      ..copyLater = now.subtract(const Duration(days: 1));
+    final log = <String>[];
+    Store.onWorkout = (w, added) => log.add('${added ? '+' : '-'}${w.title}');
+    addTearDown(() => Store.onWorkout = null);
+
+    expect(s.canUndoReset, isFalse);
+    expect(s.undoReset(), isFalse);
+    s.reset();
+    expect(s.onboarded, isFalse);
+    expect(s.health, isFalse);
+    expect(s.workouts, isEmpty);
+    expect(s.tests, isEmpty);
+    expect(s.routines, isEmpty);
+    expect(s.pains, isEmpty);
+    expect(s.active, isNull);
+    expect(s.copied, isNull);
+    expect(s.copyLater, isNull);
+    expect(log, ['-Утро']);
+    expect(s.canUndoReset, isTrue);
+
+    var notes = 0;
+    s.addListener(() => notes++);
+    expect(s.undoReset(), isTrue);
+    expect(notes, 1);
+    expect(s.canUndoReset, isFalse);
+    expect(s.profile.birthYear, 1980);
+    expect(s.profile.weight, 82);
+    expect(s.profile.days, 4);
+    expect(s.profile.minutes, 40);
+    expect(s.onboarded, isTrue);
+    expect(s.redFlags, isTrue);
+    expect(s.theme, 'dark');
+    expect(s.palette, 'forest');
+    expect(s.black, isTrue);
+    expect(s.name, 'ru');
+    expect(s.voice, isTrue);
+    expect(s.beeps, isFalse);
+    expect(s.chain, isFalse);
+    expect(s.breaks.on, isTrue);
+    expect(s.retest, isTrue);
+    expect(s.health, isTrue);
+    expect(s.langPref, 'ru');
+    expect(s.seen, '1.5.0');
+    expect(s.start, now.subtract(const Duration(days: 40)));
+    expect(s.tests.single.date, now.subtract(const Duration(days: 2)));
+    expect(s.tests.single.l, 12);
+    expect(s.tests.single.r, 11);
+    expect(s.workouts.single.title, 'Утро');
+    expect(s.workouts.single.seconds, 900);
+    expect(s.progress[ex]!.target, 12);
+    expect(s.progress[ex]!.ease, 1);
+    expect(s.progress[ex]!.kg, 10);
+    expect(s.swaps[ex], ex2);
+    expect(s.focus, [muscle]);
+    expect(s.pinned, [ex]);
+    expect(s.routines.single.id, 'r1');
+    expect(s.routines.single.name, 'Мой');
+    expect(s.routines.single.items.single.ex, ex);
+    expect(s.routines.single.items.single.kg, 5);
+    expect(s.pains.single.level, 3);
+    expect(s.active!.toJson(), draft.toJson());
+    expect(s.copied, now.subtract(const Duration(days: 3)));
+    expect(s.copyLater, now.subtract(const Duration(days: 1)));
+    expect(log, ['-Утро', '+Утро']);
+
+    // Повторная отмена ничего не меняет и не шлёт лишних уведомлений.
+    expect(s.undoReset(), isFalse);
+    expect(notes, 1);
+
+    // Возвращённые данные сохраняются на диск; сама отмена не переживает перезапуск.
+    await pumpEventQueue();
+    final loaded = Store(c);
+    await loaded.load();
+    expect(loaded.onboarded, isTrue);
+    expect(loaded.workouts.single.title, 'Утро');
+    expect(loaded.routines.single.items.single.kg, 5);
+    expect(loaded.active!.toJson(), draft.toJson());
+    expect(loaded.copied, now.subtract(const Duration(days: 3)));
+    expect(loaded.canUndoReset, isFalse);
+  });
+
+  test(
+    'отмена полного удаления не трогает Health Connect, если запись выключена, и сбрасывается новым изменением',
+    () async {
+      final ex = c.exercises.keys.first;
+      final s = Store(c);
+      await s.load();
+      final log = <String>[];
+      Store.onWorkout = (w, added) => log.add('${added ? '+' : '-'}${w.title}');
+      addTearDown(() => Store.onWorkout = null);
+      s
+        ..onboarded = true
+        ..pinned.add(ex)
+        ..workouts.add(Workout(DateTime.now(), 'Утро', 'quick', 60, 5, []));
+      log.clear();
+      s.reset();
+      expect(log, isEmpty);
+      expect(s.canUndoReset, isTrue);
+      expect(s.undoReset(), isTrue);
+      expect(log, isEmpty);
+      expect(s.health, isFalse);
+      expect(s.pinned, [ex]);
+
+      s.reset();
+      s.addRoutine('Новый', []);
+      expect(s.canUndoReset, isFalse);
+      expect(s.undoReset(), isFalse);
+    },
+  );
+
+  test('отмена полного удаления возвращает и отмену восстановления из копии', () async {
+    final ex = c.exercises.keys.first, ex2 = c.exercises.keys.elementAt(1);
+    final s = Store(c);
+    await s.load();
+    s
+      ..name = 'ru'
+      ..pinned.add(ex);
+    final other = Store(c)
+      ..name = 'muscle'
+      ..pinned.add(ex2);
+    s.importJson(jsonEncode(other.toJson()));
+    expect(s.name, 'muscle');
+    expect(s.canUndoImport, isTrue);
+    s.reset();
+    expect(s.canUndoImport, isFalse);
+    expect(s.undoReset(), isTrue);
+    expect(s.name, 'muscle');
+    expect(s.pinned, [ex2]);
+    expect(s.canUndoImport, isTrue);
+    expect(s.undoImport(), isTrue);
+    expect(s.name, 'ru');
+    expect(s.pinned, [ex]);
   });
 
   test('данные переживают перезапуск', () async {

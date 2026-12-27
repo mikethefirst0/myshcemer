@@ -16,7 +16,10 @@ void toast(BuildContext c, String s) => ScaffoldMessenger.of(c)
   ..showSnackBar(SnackBar(content: Text(s)));
 
 /// Сообщение снизу с кнопкой «Вернуть» на шесть секунд.
-void undo(BuildContext c, String text, VoidCallback f) => ScaffoldMessenger.of(c)
+void undo(BuildContext c, String text, VoidCallback f) => undoMessenger(ScaffoldMessenger.of(c), text, f);
+
+/// То же, что undo, но для мессенджера, снятого до ухода с экрана.
+void undoMessenger(ScaffoldMessengerState m, String text, VoidCallback f) => m
   ..hideCurrentSnackBar()
   ..showSnackBar(
     SnackBar(
@@ -26,6 +29,47 @@ void undo(BuildContext c, String text, VoidCallback f) => ScaffoldMessenger.of(c
       action: SnackBarAction(label: tr('Вернуть'), onPressed: f),
     ),
   );
+
+/// Строка отмены внутри модального листа: снекбар под листом не виден.
+class SheetUndoBar extends StatelessWidget {
+  final String text;
+  final VoidCallback onUndo;
+  final EdgeInsets padding;
+  const SheetUndoBar({
+    super.key,
+    required this.text,
+    required this.onUndo,
+    this.padding = const EdgeInsets.fromLTRB(20, 8, 16, 0),
+  });
+
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: padding,
+    child: Material(
+      color: c.cs.inverseSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Text(text, style: c.tt.bodyMedium?.copyWith(color: c.cs.onInverseSurface)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              style: TextButton.styleFrom(foregroundColor: c.cs.inversePrimary, minimumSize: const Size(48, 48)),
+              onPressed: onUndo,
+              child: const Text('Вернуть'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 Future<void> openUrl(BuildContext c, String u) async {
   var ok = false;

@@ -388,8 +388,14 @@ class MuscleScreen extends StatelessWidget {
         Text(m.weak, style: context.tt.bodyMedium),
         const SizedBox(height: 16),
         on
-            ? OutlinedButton(onPressed: () => s.toggleFocus([id]), child: const Text('Убрать акцент из плана'))
-            : FilledButton(onPressed: () => s.toggleFocus([id]), child: const Text('Сделать акцентом плана')),
+            ? OutlinedButton(
+                onPressed: () => toggleFocusWithUndo(context, [id]),
+                child: const Text('Убрать акцент из плана'),
+              )
+            : FilledButton(
+                onPressed: () => toggleFocusWithUndo(context, [id]),
+                child: const Text('Сделать акцентом плана'),
+              ),
         if (tests.isNotEmpty) ...[
           const H('Тесты'),
           for (final t in tests)

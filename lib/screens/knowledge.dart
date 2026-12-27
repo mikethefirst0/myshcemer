@@ -18,6 +18,14 @@ String? articleAnim(Article a) {
   return null;
 }
 
+/// Переключает акцент плана и показывает отмену.
+void toggleFocusWithUndo(BuildContext context, List<String> ms) {
+  final s = Store.I, before = [...s.focus];
+  final on = ms.isNotEmpty && ms.every(before.contains);
+  s.toggleFocus(ms);
+  undo(context, on ? 'Акцент плана убран' : 'План учтёт эти мышцы', () => s.restoreFocus(before));
+}
+
 class KnowledgeScreen extends StatefulWidget {
   const KnowledgeScreen({super.key});
   @override
@@ -225,12 +233,12 @@ class ArticleScreen extends StatelessWidget {
           const SizedBox(height: 14),
           if (a.focus.isNotEmpty) ...[
             on
-                ? OutlinedButton(onPressed: () => s.toggleFocus(a.focus), child: const Text('Убрать из программы'))
+                ? OutlinedButton(
+                    onPressed: () => toggleFocusWithUndo(context, a.focus),
+                    child: const Text('Убрать из программы'),
+                  )
                 : FilledButton(
-                    onPressed: () {
-                      s.toggleFocus(a.focus);
-                      toast(context, 'План учтёт эти мышцы');
-                    },
+                    onPressed: () => toggleFocusWithUndo(context, a.focus),
                     child: const Text('Добавить в программу'),
                   ),
             const SizedBox(height: 14),

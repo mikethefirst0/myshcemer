@@ -20,6 +20,28 @@ Future<void> openGearSettings(BuildContext c) async {
   await go<void>(c, const _Edit(true));
 }
 
+/// Сохраняет файл копии и запоминает, когда сняты данные. Если файл сохранить не удалось,
+/// кладёт копию в буфер обмена. Используется в настройках и в напоминании на экране «Сегодня».
+Future<void> saveBackup(BuildContext context) async {
+  // at: когда сняты данные, а не когда закрылось окно выбора файла.
+  final at = DateTime.now();
+  final s = jsonEncode(Store.I.toJson());
+  final d = at.toIso8601String().substring(0, 10);
+  try {
+    final p = await FilePicker.saveFile(fileName: 'myshcemer-$d.json', bytes: Uint8List.fromList(utf8.encode(s)));
+    if (p == null) return;
+    Store.I.markCopied(at);
+    if (context.mounted) toast(context, 'Копия сохранена');
+  } catch (_) {
+    try {
+      await Clipboard.setData(ClipboardData(text: s));
+      if (context.mounted) toast(context, 'Файл сохранить не удалось. Копия в буфере обмена.');
+    } catch (_) {
+      if (context.mounted) toast(context, 'Сохранить копию не удалось.');
+    }
+  }
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
   @override
@@ -29,6 +51,9 @@ class SettingsScreen extends StatelessWidget {
       listenable: Store.I,
       builder: (context, _) {
         final s = Store.I;
+        final now = DateTime.now();
+        // Отметка из будущего (часы перевели назад) не считается последней копией.
+        final copied = s.copied != null && !s.copied!.isAfter(now) ? s.copied : null;
         return PageBody(
           children: [
             AppCard(
@@ -197,19 +222,33 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 children: [
-                  _row(context, 'Сохранить копию', 'Файл со всеми результатами', () => _export(context)),
+                  _row(
+                    context,
+                    'Сохранить копию',
+                    copied == null ? 'Копии ещё не было' : 'Последняя копия: ${ruDate(copied)}',
+                    () => saveBackup(context),
+                  ),
                   _row(context, 'Восстановить из копии', 'Заменит текущие данные', () => _import(context)),
+                  if (s.canUndoImport)
+                    ListTile(
+                      leading: Icon(Icons.undo_rounded, color: context.cs.primary),
+                      title: Text('Вернуть прежние данные', style: context.tt.titleSmall),
+                      subtitle: Text('Отменить восстановление из копии', style: context.tt.bodySmall),
+                      onTap: () => _undoImport(context),
+                    ),
                   _row(context, 'Удалить все данные', 'Вернёт приложение к началу', () async {
                     final nav = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
                     if (await confirm(
                       context,
                       'Удалить все данные?',
-                      'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.',
+                      'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Сразу после удаления можно нажать «Вернуть».',
                       'Удалить',
                       danger: true,
                     )) {
                       nav.popUntil((r) => r.isFirst);
                       s.reset();
+                      undoMessenger(messenger, 'Все данные удалены', () => Store.I.undoReset());
                     }
                   }),
                 ],
@@ -306,20 +345,12 @@ class SettingsScreen extends StatelessWidget {
     onTap: f,
   );
 
-  Future<void> _export(BuildContext context) async {
-    final s = jsonEncode(Store.I.toJson());
-    final d = DateTime.now().toIso8601String().substring(0, 10);
-    try {
-      final p = await FilePicker.saveFile(fileName: 'myshcemer-$d.json', bytes: Uint8List.fromList(utf8.encode(s)));
-      if (context.mounted && p != null) toast(context, 'Копия сохранена');
-    } catch (_) {
-      try {
-        await Clipboard.setData(ClipboardData(text: s));
-        if (context.mounted) toast(context, 'Файл сохранить не удалось. Копия в буфере обмена.');
-      } catch (_) {
-        if (context.mounted) toast(context, 'Сохранить копию не удалось.');
-      }
-    }
+  Future<void> _undoImport(BuildContext context) async {
+    final s = Store.I;
+    if (!s.undoImport()) return;
+    await Host.setName(s.name);
+    await s.pickLang(s.langPref);
+    if (context.mounted) toast(context, 'Прежние данные возвращены');
   }
 
   Future<void> _import(BuildContext context) async {
@@ -515,13 +546,7 @@ class _EditState extends State<_Edit> {
       nav.pop();
       return;
     }
-    final ok = await confirm(
-      context,
-      'Выйти без сохранения?',
-      'Изменения не сохранятся.',
-      'Выйти',
-      danger: true,
-    );
+    final ok = await confirm(context, 'Выйти без сохранения?', 'Изменения не сохранятся.', 'Выйти', danger: true);
     if (ok && mounted) nav.pop();
   }
 

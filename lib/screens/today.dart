@@ -6,6 +6,7 @@ import '../data/content.dart';
 import '../host.dart';
 import '../palette.dart';
 import '../logic/active.dart';
+import '../logic/backup.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/runload.dart';
@@ -51,6 +52,7 @@ class TodayScreen extends StatelessWidget {
     final resumable = unfinished != null && unfinished.resumable(DateTime.now());
     final weak = s.planner.weak;
     final ph = phaseOf(s.week);
+    final backup = s.backupAt(DateTime.now());
     final sec = items.fold(0, (a, i) => a + i.seconds);
     final kcal = items.fold(0.0, (a, i) => a + i.kcal(s.profile.weight));
     return StagePage(
@@ -100,6 +102,8 @@ class TodayScreen extends StatelessWidget {
           const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
         if (s.redFlags) const SafetyBanner(),
         if (s.seen != appVersion) const _News(),
+        // Карточку новинок и напоминание о копии не показываем одной стопкой.
+        if (s.seen == appVersion && backup.due) _BackupReminder(backup),
         if (s.lastScreening != null) _WeekStrip(s),
         if (s.doneToday)
           Padding(
@@ -255,6 +259,53 @@ class _News extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Напоминание сохранить копию данных: файл — единственная защита истории после отключения
+/// автокопии Android. Кнопка контурная: главное действие экрана остаётся у тренировки.
+class _BackupReminder extends StatelessWidget {
+  final Backup b;
+  const _BackupReminder(this.b);
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    color: context.cs.secondaryContainer,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text('Сохраните копию данных', style: context.tt.titleLarge)),
+        const SizedBox(height: 8),
+        Text(_body, style: context.tt.bodyMedium),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => saveBackup(context),
+          icon: const Icon(Icons.save_alt),
+          label: const Text('Сохранить копию'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => _later(context),
+          child: const Text('Позже'),
+        ),
+      ],
+    ),
+  );
+
+  String get _body => b.copied == null
+      ? 'Копии ещё нет. Файл защитит тренировки, тесты и дневник боли, если телефон потеряется или приложение удалят.'
+      : tr('Последняя копия от {0}. Новых записей после неё: {1}.')
+            .replaceAll('{0}', ruDate(b.copied!))
+            .replaceAll('{1}', '${b.fresh}');
+
+  void _later(BuildContext c) {
+    final prev = Store.I.copyLater;
+    Store.I.postponeCopy();
+    undo(c, 'Напомним через две недели', () {
+      Store.I.copyLater = prev;
+      Store.I.changed();
+    });
+  }
 }
 
 /// Прерванная тренировка: продолжить, записать сделанное или убрать.

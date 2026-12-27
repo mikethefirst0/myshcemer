@@ -10,7 +10,12 @@ class RoutineScreen extends StatefulWidget {
 
 class _RoutineScreenState extends State<RoutineScreen> {
   late final _name = TextEditingController(text: r.name);
+  late final bool _hadItems = r.items.isNotEmpty;
   RoutineItem? _open;
+
+  /// Последнее убранное упражнение и его место: с ним вернём опустевший комплекс.
+  RoutineItem? _last;
+  int _lastAt = 0;
   Routine get r => widget.r;
 
   @override
@@ -34,23 +39,59 @@ class _RoutineScreenState extends State<RoutineScreen> {
   Future<void> _replace(RoutineItem i) async {
     final ids = await go<List<String>>(context, PickerScreen(instead: Content.I.exercises[i.ex]));
     if (ids == null || ids.isEmpty || !mounted) return;
+    final at = r.items.indexOf(i);
+    if (at < 0) return;
     final n = routineItem(Store.I.planner.item(Content.I.exercises[ids.first]!, '', sets: i.sets));
     _edit(() {
-      final at = r.items.indexOf(i);
-      if (at >= 0) r.items[at] = n;
+      r.items[at] = n;
       _open = n;
+    });
+    // Замена теряла настроенные подходы, повторы, отдых и вес прежнего упражнения: «Вернуть» возвращает его.
+    undo(context, 'Упражнение заменено', () {
+      if (!Store.I.routines.contains(r)) return;
+      final now = r.items.indexOf(n);
+      if (now < 0) return;
+      r.items[now] = i;
+      if (mounted) setState(() => _open = i);
+      Store.I.changed();
     });
   }
 
   void _remove(RoutineItem i) {
     final at = r.items.indexOf(i);
     if (at < 0) return;
+    _last = i;
+    _lastAt = at;
     _edit(() => r.items.removeAt(at));
     undo(context, 'Упражнение убрано', () {
       r.items.insert(math.min(at, r.items.length), i);
       if (mounted) setState(() {});
       Store.I.changed();
     });
+  }
+
+  /// Комплекс опустел при правке: при выходе убираем его, но даём вернуть.
+  bool get _emptied => _hadItems && r.items.isEmpty;
+
+  void _leaveEmpty() {
+    final nav = Navigator.of(context);
+    final at = Store.I.routines.indexOf(r);
+    if (at < 0) {
+      nav.pop();
+      return;
+    }
+    Store.I.removeRoutine(r);
+    // Прежние отмены убранных упражнений больше не применимы к комплексу.
+    ScaffoldMessenger.of(context).clearSnackBars();
+    undo(context, 'Комплекс «${r.name}» удалён', () {
+      if (Store.I.routines.contains(r)) return;
+      Store.I.routines.insert(at.clamp(0, Store.I.routines.length), r);
+      if (r.items.isEmpty && _last != null) {
+        r.items.insert(_lastAt.clamp(0, r.items.length), _last!);
+      }
+      Store.I.changed();
+    });
+    nav.pop();
   }
 
   void _move(int a, int b) {
@@ -85,9 +126,16 @@ class _RoutineScreenState extends State<RoutineScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
+    canPop: !_emptied,
     onPopInvokedWithResult: (done, _) {
+      if (!done) {
+        _leaveEmpty();
+        return;
+      }
       // Пустой черновик не нужен в списке.
-      if (done && r.items.isEmpty) Future.microtask(() => Store.I.removeRoutine(r));
+      if (r.items.isEmpty && Store.I.routines.contains(r)) {
+        Future.microtask(() => Store.I.removeRoutine(r));
+      }
     },
     child: ListenableBuilder(listenable: Store.I, builder: (c, _) => _build(c)),
   );

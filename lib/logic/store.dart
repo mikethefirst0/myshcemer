@@ -9,6 +9,7 @@ import '../data/content.dart';
 import '../host.dart';
 import '../l10n.dart';
 import 'active.dart';
+import 'backup.dart';
 import 'models.dart';
 import 'pain.dart';
 import 'planner.dart';
@@ -57,6 +58,17 @@ class Store extends ChangeNotifier {
   /// Незаконченная тренировка. Хранится вместе с данными, но в копию не попадает.
   ActiveWorkout? active;
 
+  /// Когда сохранили файл копии и когда отложили напоминание о нём. Относятся к этому телефону: в копию не попадают.
+  DateTime? copied, copyLater;
+
+  /// Данные до последнего восстановления из копии. Живут только до перезапуска приложения.
+  Map<String, dynamic>? _beforeImport;
+
+  /// Данные до последнего «Удалить все данные» и прежняя отмена импорта.
+  /// Живут до следующего изменения и перезапуска приложения.
+  Map<String, dynamic>? _beforeReset, _resetImport;
+  bool _resetting = false;
+
   /// Записывать тренировки в Health Connect.
   bool health = false;
 
@@ -89,6 +101,8 @@ class Store extends ChangeNotifier {
       if (j is! Map<String, dynamic>) throw const FormatException('stored data is not an object');
       _read(j);
       active = _readActive(j['active']);
+      copied = _date(j['copied']);
+      copyLater = _date(j['copyLater']);
     } catch (_) {
       _read(current);
       try {
@@ -96,6 +110,8 @@ class Store extends ChangeNotifier {
       } catch (_) {}
     }
   }
+
+  static DateTime? _date(Object? s) => s is String ? DateTime.tryParse(s) : null;
 
   /// Повреждённый черновик не должен мешать загрузке остальных данных.
   ActiveWorkout? _readActive(Object? j) {
@@ -180,7 +196,7 @@ class Store extends ChangeNotifier {
   void importJson(String s) {
     final j = jsonDecode(s);
     if (j is! Map<String, dynamic> || j['v'] != 1 || j['profile'] == null) throw const FormatException();
-    final backup = toJson();
+    final backup = _diskState();
     try {
       _read(j);
     } catch (_) {
@@ -190,11 +206,33 @@ class Store extends ChangeNotifier {
     // Копия переносит данные, а не историю знакомства с версиями.
     seen = backup['seen'];
     active = null;
+    // Данные только что пришли из файла: копия у человека есть.
+    copied = DateTime.now();
+    copyLater = null;
     langSync = false;
+    _beforeImport = backup;
     changed();
   }
 
+  /// Можно ли вернуть данные, которые были до последнего восстановления из копии.
+  bool get canUndoImport => _beforeImport != null;
+
+  /// Возвращает данные, которые были до восстановления из копии. Срабатывает один раз за запуск.
+  bool undoImport() {
+    final backup = _beforeImport;
+    if (backup == null) return false;
+    _read(backup);
+    active = _readActive(backup['active']);
+    copied = _date(backup['copied']);
+    copyLater = _date(backup['copyLater']);
+    _beforeImport = null;
+    changed();
+    return true;
+  }
+
   void reset() {
+    final backup = _diskState();
+    final import = _beforeImport;
     if (health) {
       for (final w in workouts) {
         onWorkout?.call(w, false);
@@ -216,7 +254,39 @@ class Store extends ChangeNotifier {
     routines = [];
     pains = [];
     active = null;
+    copied = null;
+    copyLater = null;
+    _beforeImport = null;
+    _beforeReset = backup;
+    _resetImport = import;
+    _resetting = true;
     changed();
+    _resetting = false;
+  }
+
+  /// Можно ли вернуть данные, удалённые последним сбросом. Только до следующего изменения.
+  bool get canUndoReset => _beforeReset != null;
+
+  /// Возвращает данные, удалённые последним сбросом. Срабатывает один раз и только до следующего изменения.
+  bool undoReset() {
+    final backup = _beforeReset;
+    if (backup == null) return false;
+    _beforeReset = null;
+    final import = _resetImport;
+    _resetImport = null;
+    _read(backup);
+    active = _readActive(backup['active']);
+    copied = _date(backup['copied']);
+    copyLater = _date(backup['copyLater']);
+    _beforeImport = import;
+    changed();
+    // Записи вернулись в приложение; в Health Connect их возвращаем, если запись была включена.
+    if (health) {
+      for (final w in workouts) {
+        onWorkout?.call(w, true);
+      }
+    }
+    return true;
   }
 
   /// Выбор языка человеком. С Android 13 он же уходит в настройки системы, и главный язык хранится там.
@@ -254,6 +324,10 @@ class Store extends ChangeNotifier {
   }
 
   void changed() {
+    if (!_resetting) {
+      _beforeReset = null;
+      _resetImport = null;
+    }
     _latest = null;
     _state = null;
     _pain = null;
@@ -261,11 +335,17 @@ class Store extends ChangeNotifier {
     _save();
   }
 
+  /// Всё, что хранится на диске: данные из копии и отметки этого телефона.
+  Map<String, dynamic> _diskState() => {
+    ...toJson(),
+    if (active != null) 'active': active!.toJson(),
+    if (copied != null) 'copied': copied!.toIso8601String(),
+    if (copyLater != null) 'copyLater': copyLater!.toIso8601String(),
+  };
+
   Future<void> _save() async {
     try {
-      final ok =
-          await _sp?.setString(_key, jsonEncode({...toJson(), if (active != null) 'active': active!.toJson()})) ??
-          false;
+      final ok = await _sp?.setString(_key, jsonEncode(_diskState())) ?? false;
       if (saveFailed == ok) {
         saveFailed = !ok;
         notifyListeners();
@@ -362,6 +442,27 @@ class Store extends ChangeNotifier {
   DateTime? get retestDay {
     final l = lastScreening;
     return l == null ? null : DateTime(l.year, l.month, l.day + 28);
+  }
+
+  /// Нужна ли свежая копия данных. Считаются тренировки, тесты и отметки боли.
+  Backup backupAt(DateTime now) => Backup.of(
+    [for (final w in workouts) w.date, for (final t in tests) t.date, for (final p in pains) p.date],
+    now,
+    copied: copied,
+    later: copyLater,
+  );
+
+  /// Файл копии сохранён. at: когда сняты данные, а не когда закрылось окно выбора файла.
+  void markCopied(DateTime at) {
+    copied = at;
+    copyLater = null;
+    changed();
+  }
+
+  /// «Позже»: напоминание молчит две недели.
+  void postponeCopy([DateTime? at]) {
+    copyLater = at ?? DateTime.now();
+    changed();
   }
 
   void addTest(TestResult r) {
@@ -577,10 +678,18 @@ class Store extends ChangeNotifier {
     };
   }
 
-  void togglePin(String id) {
-    if (!pinned.remove(id)) pinned.add(id);
+  /// Включает или выключает упражнение в программе на каждый день.
+  void setPinned(String id, bool on) {
+    if (on == pinned.contains(id)) return;
+    if (on) {
+      pinned.add(id);
+    } else {
+      pinned.remove(id);
+    }
     changed();
   }
+
+  void togglePin(String id) => setPinned(id, !pinned.contains(id));
 
   void toggleFocus(List<String> ms) {
     if (ms.every(focus.contains)) {
@@ -588,6 +697,12 @@ class Store extends ChangeNotifier {
     } else {
       focus = {...focus, ...ms}.toList();
     }
+    changed();
+  }
+
+  /// Возвращает прежний список акцентов плана после отмены.
+  void restoreFocus(List<String> previous) {
+    focus = [...previous];
     changed();
   }
 

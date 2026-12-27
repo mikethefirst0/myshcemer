@@ -243,6 +243,7 @@
 Что делает	What it does
 Как может проявляться слабость	How weakness can show up
 Убрать акцент из плана	Remove focus from the plan
+Акцент плана убран	Plan focus removed
 Сделать акцентом плана	Make it the focus of the plan
 Тесты	Tests
 Ещё не пройден	Not taken yet
@@ -460,6 +461,12 @@
 {0}, копия	{0}, copy
 Буфер обмена недоступен	Clipboard unavailable
 Комплекс «{0}» удалён	Routine “{0}” deleted
+Добавлено в «{0}»	Added to “{0}”
+Убрано из «{0}»	Removed from “{0}”
+Добавлено в программу на каждый день	Added to the everyday programme
+Убрано из программы на каждый день	Removed from the everyday programme
+{0}: комплекс «{1}» добавлен в расписание	{0}: routine “{1}” added to the schedule
+{0}: комплекс «{1}» убран из расписания	{0}: routine “{1}” removed from the schedule
 Комплекс	Routine
 Ещё	More
 Дублировать	Duplicate
@@ -560,7 +567,8 @@
 Удалить все данные	Delete all data
 Вернёт приложение к началу	Returns the app to the start
 Удалить все данные?	Delete all data?
-Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.	Tests, workouts, routines, the profile and Health Connect entries will be gone. This cannot be undone.
+Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Сразу после удаления можно нажать «Вернуть».	Tests, workouts, routines, the profile and Health Connect entries will be gone. You can tap Undo right after deleting.
+Все данные удалены	All data deleted
 Всё хранится на этом устройстве. Аккаунта, рекламы и сбора данных нет.	Everything is stored on this device. No account, no ads, no data collection.
 Открытые материалы	Open materials
 Рисунки дополнительных упражнений	Images for the extra exercises
@@ -578,6 +586,9 @@ flow-exercise-dataset. Рисунки CC0, созданы ИИ. Данные MIT
 Текущие результаты будут заменены.	The current results will be replaced.
 Данные восстановлены	Data restored
 Это не копия данных приложения. Ничего не изменилось.	This is not a backup of this app's data. Nothing has changed.
+Вернуть прежние данные	Bring back previous data
+Отменить восстановление из копии	Undo restoring from a backup
+Прежние данные возвращены	Previous data restored
 Палитра {0}	Palette {0}
 Профиль	Profile
 Сегодня	Today
@@ -787,3 +798,11 @@ Health Connect открыть не удалось	Could not open Health Connect
 Записать сделанное	Save what I did
 Убрать	Discard
 Убрано	Discarded
+Копии ещё не было	No backup yet
+Последняя копия: {0}	Last backup: {0}
+Сохраните копию данных	Back up your data
+Позже	Later
+Копии ещё нет. Файл защитит тренировки, тесты и дневник боли, если телефон потеряется или приложение удалят.	There is no backup yet. A file will protect your workouts, tests and pain diary if you lose the phone or delete the app.
+Последняя копия от {0}. Новых записей после неё: {1}.	Last backup: {0}. New records since then: {1}.
+Напомним через две недели	We will remind you in two weeks
+Упражнение заменено	Exercise replaced

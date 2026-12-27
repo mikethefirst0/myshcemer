@@ -236,30 +236,82 @@ class WeekScreen extends StatelessWidget {
     showDragHandle: true,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 640),
-    builder: (c) => SafeArea(
-      child: ListenableBuilder(
-        listenable: Store.I,
-        builder: (c, _) => ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(_full[d - 1], style: c.tt.titleLarge),
+    builder: (_) => _DaySheet(d),
+  );
+}
+
+/// Расписание на один день недели. Снекбар отмены не виден над открытым листом,
+/// поэтому отмена живёт внутри листа и относится только к последнему изменению.
+class _DaySheet extends StatefulWidget {
+  final int d;
+  const _DaySheet(this.d);
+
+  @override
+  State<_DaySheet> createState() => _DaySheetState();
+}
+
+class _DaySheetState extends State<_DaySheet> {
+  String? _undoText;
+  VoidCallback? _undo;
+
+  int get d => widget.d;
+
+  void _offerUndo(String text, VoidCallback restore) => setState(() {
+    _undoText = text;
+    _undo = restore;
+  });
+
+  void _restore() {
+    final f = _undo;
+    setState(() {
+      _undoText = null;
+      _undo = null;
+    });
+    f?.call();
+  }
+
+  void _toggle(Routine r, bool on) {
+    final s = Store.I, day = _full[d - 1];
+    if (on) {
+      if (!r.days.add(d)) return;
+      s.changed();
+      _offerUndo('$day: комплекс «${r.name}» добавлен в расписание', () {
+        if (s.routines.contains(r) && r.days.remove(d)) s.changed();
+      });
+      return;
+    }
+    if (!r.days.remove(d)) return;
+    s.changed();
+    _offerUndo('$day: комплекс «${r.name}» убран из расписания', () {
+      if (s.routines.contains(r) && r.days.add(d)) s.changed();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: ListenableBuilder(
+      listenable: Store.I,
+      builder: (c, _) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(_full[d - 1], style: c.tt.titleLarge),
+          ),
+          for (final r in Store.I.routines.where((r) => r.items.isNotEmpty))
+            CheckboxListTile(
+              title: Text(r.name, style: c.tt.titleSmall),
+              subtitle: Text('${_minutes(r)} мин', style: c.tt.bodySmall),
+              value: r.days.contains(d),
+              onChanged: (v) {
+                tick();
+                _toggle(r, v ?? false);
+              },
             ),
-            for (final r in Store.I.routines.where((r) => r.items.isNotEmpty))
-              CheckboxListTile(
-                title: Text(r.name, style: c.tt.titleSmall),
-                subtitle: Text('${_minutes(r)} мин', style: c.tt.bodySmall),
-                value: r.days.contains(d),
-                onChanged: (v) {
-                  tick();
-                  v! ? r.days.add(d) : r.days.remove(d);
-                  Store.I.changed();
-                },
-              ),
-          ],
-        ),
+          if (_undoText != null)
+            SheetUndoBar(text: _undoText!, onUndo: _restore, padding: const EdgeInsets.fromLTRB(8, 8, 8, 0)),
+        ],
       ),
     ),
   );
