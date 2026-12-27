@@ -178,29 +178,57 @@ class PainCard extends StatelessWidget {
 class PainSection extends StatelessWidget {
   const PainSection({super.key});
   @override
-  Widget build(BuildContext context) {
-    final s = Store.I;
-    final zones = [
-      for (final z in painZones)
-        if (s.pains.any((p) => p.zone == z && p.level > 0)) z,
-    ];
-    if (zones.isEmpty) return const SizedBox();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        H('Дневник боли', action: 'Отметить', onAction: () => showPainSheet(context)),
-        for (final z in zones) _zone(context, z),
-        Text(
-          'Правило взято из исследования боли в ахилловом сухожилии. Для других зон это ориентир, а не диагноз.',
-          style: context.tt.bodySmall,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.I,
+    builder: (context, _) {
+      final s = Store.I;
+      final zones = [
+        for (final z in painZones)
+          if (s.pains.any((p) => p.zone == z && p.level > 0)) z,
+      ];
+      if (zones.isEmpty) return _empty(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          H('Дневник боли', action: 'Отметить', onAction: () => showPainSheet(context)),
+          for (final z in zones) _zone(context, z),
+          Text(
+            'Правило взято из исследования боли в ахилловом сухожилии. Для других зон это ориентир, а не диагноз.',
+            style: context.tt.bodySmall,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => openArticle(context, 'painscale'),
+              child: const Text('Как это работает'),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  /// Пустое состояние: объясняет дневник и ведёт к отметке боли.
+  Widget _empty(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const H('Дневник боли'),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Если что-то болит, отметьте. План снизит нагрузку на эту зону', style: context.tt.bodyMedium),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => showPainSheet(context),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Отметить боль'),
+            ),
+          ],
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: () => openArticle(context, 'painscale'), child: const Text('Как это работает')),
-        ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 
   Widget _zone(BuildContext context, String z) {
     final s = Store.I;

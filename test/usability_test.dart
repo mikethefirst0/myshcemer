@@ -71,8 +71,8 @@ void main() {
     addTearDown(t.platformDispatcher.clearAllTestValues);
   }
 
-  Future<void> boot(WidgetTester t, {bool onboarded = true, Store? store}) async {
-    size(t, 360, 740);
+  Future<void> boot(WidgetTester t, {bool onboarded = true, Store? store, double text = 1}) async {
+    size(t, 360, 740, text);
     Store.I = store ?? Store(Content.I);
     await Store.I.load();
     Store.I.onboarded = onboarded;
@@ -368,6 +368,66 @@ void main() {
     await settle(t);
     expect(tab(t), 0);
     expect(find.text('Проверьте мышцы'), findsOneWidget);
+  });
+
+  testWidgets('прогресс без отметок боли предлагает отметить боль', (t) async {
+    await boot(t, text: 2);
+    await selectTab(t, 'Прогресс');
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    final log = find.widgetWithText(OutlinedButton, 'Отметить боль');
+    await t.scrollUntilVisible(log, 120, scrollable: vertical);
+    await t.ensureVisible(log);
+    await settle(t);
+
+    expect(find.text('Дневник боли'), findsOneWidget);
+    expect(find.text('Если что-то болит, отметьте. План снизит нагрузку на эту зону'), findsOneWidget);
+    expect(log, findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Отметить'), findsNothing);
+    expect(t.getSize(log).height, greaterThanOrEqualTo(48));
+    expect(t.getSize(log).width, greaterThanOrEqualTo(48));
+    expect(t.takeException(), isNull);
+
+    await t.tap(log.hitTestable());
+    await settle(t);
+    expect(find.text('Где болит и насколько'), findsOneWidget);
+
+    await t.ensureVisible(find.text('Сохранить'));
+    await settle(t);
+    await t.tap(find.text('Сохранить'));
+    await settle(t);
+    expect(find.text('Где болит и насколько'), findsNothing);
+    expect(Store.I.pains, hasLength(1));
+    expect(Store.I.pains.single.zone, 'knee');
+    expect(Store.I.pains.single.level, 3);
+    expect(find.text('Вернуть'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Отметить боль'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Отметить'), findsOneWidget);
+
+    final rule = find.textContaining('Правило взято из исследования');
+    await t.scrollUntilVisible(rule, 200, scrollable: vertical);
+    await settle(t);
+    expect(rule, findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('пустой дневник боли переведён на английский', (t) async {
+    setLang('en');
+    await boot(t);
+    await selectTab(t, 'Progress');
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    final log = find.widgetWithText(OutlinedButton, 'Log pain');
+    await t.scrollUntilVisible(log, 120, scrollable: vertical);
+    await t.ensureVisible(log);
+    await settle(t);
+
+    expect(find.text('Pain diary'), findsOneWidget);
+    expect(find.text('If something hurts, log it. The plan will ease the load on that area'), findsOneWidget);
+    expect(log, findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('сегодня без упражнений не начинает тренировку и ведёт к настройкам', (t) async {
