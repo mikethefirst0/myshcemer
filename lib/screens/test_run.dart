@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import '../ui.dart';
 
 import '../data/content.dart';
+import '../logic/dynamics.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
+import '../widgets/dynamics.dart';
 import 'exercise.dart';
 
 const scaleNames = ['Не получилось', 'Слабо, с подменой', 'Получилось, но с трудом', 'Уверенно и чисто'];
@@ -448,16 +450,23 @@ class TestResultCard extends StatelessWidget {
         : statusOf(scoreValue(t, v, Store.I.profile));
     Widget side(String? n, double? v) => Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
-          Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
-          const SizedBox(width: 8),
-          StatusLabel(st(v)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
+            Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
+              child: StatusLabel(st(v)),
+            ),
+          ],
+        ),
       ),
     );
+    final d = compareResults(t, r, previousResult(Store.I.tests, r));
+    final note = dynamicsText(t, d);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,6 +478,7 @@ class TestResultCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text('Заметная разница сторон. Перепроверьте через день.', style: context.tt.bodySmall),
             ),
+          if (d != null && note != null) Padding(padding: const EdgeInsets.only(top: 8), child: DynamicsNote(d, note)),
         ],
       ),
     );

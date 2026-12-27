@@ -6,6 +6,7 @@ import '../ui.dart';
 
 import '../palette.dart';
 import '../data/content.dart';
+import '../logic/dynamics.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/runload.dart';
@@ -13,6 +14,7 @@ import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/chart.dart';
 import '../widgets/common.dart';
+import '../widgets/dynamics.dart';
 import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'pain.dart';
@@ -365,6 +367,8 @@ class _TestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = [...all]..sort((a, b) => a.date.compareTo(b.date));
     final last = r.last;
+    final d = compareResults(t, last, previousResult(r, last));
+    final note = dynamicsText(t, d);
     double? low(TestResult x) {
       final v = [x.l, x.r].whereType<double>();
       return x.pain || v.isEmpty ? null : v.reduce(math.min);
@@ -396,6 +400,8 @@ class _TestCard extends StatelessWidget {
                   '${ruDate(last.date)}${r.length > 1 ? ', ${plural(r.length, 'замер', 'замера', 'замеров')}' : ''}',
                   style: context.tt.bodySmall,
                 ),
+                if (d != null && note != null)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: DynamicsNote(d, note)),
               ],
             ),
           ),

@@ -810,6 +810,13 @@ const en = <String, String>{
   'Не удалось сменить название. Подпись под иконкой осталась прежней.': 'Could not change the name. The label under the icon stays the same.',
   'Отметить боль': 'Log pain',
   'Зона: {0}': 'Area: {0}',
+  'К прошлому замеру: лучше на {0}': 'Since the last measurement: better by {0}',
+  'К прошлому замеру: хуже на {0}': 'Since the last measurement: worse by {0}',
+  'К прошлому замеру: без изменений': 'Unchanged since the last measurement',
+  'лучше на {0}': 'better by {0}',
+  'хуже на {0}': 'worse by {0}',
+  'без изменений': 'no change',
+  'В прошлый раз была боль, сейчас без боли': 'It hurt last time, it does not now',
 };
 
 const enPlural = <String, (String, String)>{
@@ -827,4 +834,5 @@ const enPlural = <String, (String, String)>{
   'день': ('day', 'days'),
   'группа': ('group', 'groups'),
   'подхода': ('set', 'sets'),
+  'ступень': ('step', 'steps'),
 };

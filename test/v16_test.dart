@@ -445,7 +445,7 @@ void main() {
       await t.pumpWidget(RepaintBoundary(key: boundary, child: const _Host(RunnerScreen())));
       await settle(t, 4);
       expect(find.text('Самая длинная за 30 дней'), findsNothing);
-      s.addWorkout(Workout(DateTime.now().subtract(const Duration(hours: 5)), fast, 'walk', 3600, 600, [], km: 10));
+      s.addWorkout(Workout(DateTime.now(), fast, 'walk', 3600, 600, [], km: 10));
       await settle(t, 4);
       expect(find.text('10 км'), findsNWidgets(2));
       expect(find.text('11 км'), findsOneWidget);
