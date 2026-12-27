@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../ui.dart';
@@ -68,6 +69,61 @@ class SheetUndoBar extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Переключатель, который ждёт ответ платформы: показывает ход ожидания и не даёт нажать дважды.
+class PendingSwitchTile extends StatefulWidget {
+  final Widget title;
+  final Widget subtitle;
+  final bool value;
+  final FutureOr<void> Function(bool) onChanged;
+  const PendingSwitchTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<PendingSwitchTile> createState() => _PendingSwitchTileState();
+}
+
+class _PendingSwitchTileState extends State<PendingSwitchTile> {
+  bool _busy = false;
+
+  Future<void> _run(bool v) async {
+    if (_busy) return;
+    final r = widget.onChanged(v);
+    if (r is! Future) return;
+    setState(() => _busy = true);
+    try {
+      await r;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    title: Row(
+      children: [
+        Expanded(child: widget.title),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Проверяем доступ')),
+            ),
+          ),
+      ],
+    ),
+    subtitle: widget.subtitle,
+    value: widget.value,
+    onChanged: _busy ? null : _run,
   );
 }
 

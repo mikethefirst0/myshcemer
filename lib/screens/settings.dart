@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show PointMode;
 
@@ -328,13 +329,13 @@ class SettingsScreen extends StatelessWidget {
     });
   }
 
-  Widget _switch(BuildContext c, String t, String s, bool v, ValueChanged<bool> f) => SwitchListTile(
+  Widget _switch(BuildContext c, String t, String s, bool v, FutureOr<void> Function(bool) f) => PendingSwitchTile(
     title: Text(t, style: c.tt.titleSmall),
     subtitle: Text(s, style: c.tt.bodySmall),
     value: v,
     onChanged: (x) {
       tick();
-      f(x);
+      return f(x);
     },
   );
 

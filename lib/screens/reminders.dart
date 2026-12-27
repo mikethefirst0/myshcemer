@@ -71,7 +71,7 @@ class RemindersScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SwitchListTile(
+                  PendingSwitchTile(
                     title: Text('Перерывы от сидения', style: context.tt.titleSmall),
                     subtitle: Text(
                       !b.on
@@ -150,7 +150,7 @@ class RemindersScreen extends StatelessWidget {
             const H('Проверка мышц'),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: SwitchListTile(
+              child: PendingSwitchTile(
                 title: Text('Напомнить о повторной проверке', style: context.tt.titleSmall),
                 subtitle: Text(
                   rd == null
