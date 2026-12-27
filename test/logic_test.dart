@@ -219,6 +219,44 @@ void main() {
     expect(s.tests, [old, recent]);
   });
 
+  test('отмена сохранения боли убирает отметку и восстанавливает заменённую', () {
+    final s = store();
+    final now = DateTime.now();
+    s
+      ..setPain('knee', 7, now)
+      ..setPain('back', 2, now.subtract(const Duration(days: 1)));
+    final old = s.pains.first, back = s.pains.last;
+    final at = s.pains.indexOf(old);
+
+    s.setPain('knee', 4, now);
+    final saved = s.pains.last;
+    expect(s.pains.length, 2);
+    expect(s.pains.first, same(back));
+    expect(saved.level, 4);
+    expect(s.pain['knee']!.level, 4);
+
+    s.undoPain(saved, old, at);
+    expect(s.pains.length, 2);
+    expect(s.pains[0], same(old));
+    expect(s.pains[1], same(back));
+    expect(s.pain['knee']!.level, 7);
+    expect(s.pain['knee']!.date, old.date);
+
+    s.setPain('shoulder', 5, now);
+    final fresh = s.pains.last;
+    s.undoPain(fresh, null, -1);
+    expect(s.pains.length, 2);
+    expect(s.pains[0], same(old));
+    expect(s.pains[1], same(back));
+    expect(s.pain.containsKey('shoulder'), isFalse);
+
+    s.undoPain(fresh, null, -1);
+    s.undoPain(saved, old, at);
+    expect(s.pains.length, 2);
+    expect(s.pains[0], same(old));
+    expect(s.pains[1], same(back));
+  });
+
   test('данные переживают перезапуск', () async {
     final a = store();
     await a.load();

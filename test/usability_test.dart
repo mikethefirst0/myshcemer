@@ -289,6 +289,45 @@ void main() {
     expect(find.text('25 с'), findsOneWidget);
   });
 
+  testWidgets('сохранение отметки боли можно отменить', (t) async {
+    await boot(t);
+    final now = DateTime.now();
+    Store.I.setPain('knee', 4, now);
+    final old = Store.I.pains.single;
+    await settle(t);
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    await t.scrollUntilVisible(find.text('Дневник боли'), 200, scrollable: vertical);
+    await settle(t);
+    await t.tap(find.text('Дневник боли'));
+    await settle(t);
+    expect(find.text('Где болит и насколько'), findsOneWidget);
+    expect(find.text('4 из 10'), findsOneWidget);
+
+    await t.drag(find.byType(Slider), const Offset(400, 0));
+    await settle(t);
+    expect(find.text('10 из 10'), findsOneWidget);
+
+    await t.tap(find.text('Сохранить'));
+    await settle(t);
+    expect(find.text('Где болит и насколько'), findsNothing);
+    expect(find.text('Вернуть'), findsOneWidget);
+    expect(Store.I.pains.single.level, 10);
+    expect(Store.I.pains.single, isNot(same(old)));
+    expect(Store.I.pain['knee']!.level, 10);
+    expect(t.takeException(), isNull);
+
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+    expect(Store.I.pains.single, same(old));
+    expect(Store.I.pains.single.level, 4);
+    expect(Store.I.pain['knee']!.level, 4);
+    expect(Store.I.pain['knee']!.date, old.date);
+    expect(find.textContaining('4 из 10'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('прогресс без записей предлагает проверку и тренировку', (t) async {
     await boot(t);
     await selectTab(t, 'Прогресс');

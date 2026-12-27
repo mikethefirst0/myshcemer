@@ -70,9 +70,14 @@ void showPainSheet(BuildContext context, [String? zone]) {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () {
-                    s.setPain(z, l.round());
+                    final now = DateTime.now();
+                    final old = s.pains.where((p) => p.zone == z && Store.day(p.date) == Store.day(now)).firstOrNull;
+                    final at = old == null ? -1 : s.pains.indexOf(old);
+                    s.setPain(z, l.round(), now);
+                    final saved = s.pains.last;
+                    final text = painText(s.pain[z]!);
                     Navigator.pop(c);
-                    toast(context, painText(s.pain[z]!));
+                    if (context.mounted) undo(context, text, () => s.undoPain(saved, old, at));
                   },
                   child: const Text('Сохранить'),
                 ),

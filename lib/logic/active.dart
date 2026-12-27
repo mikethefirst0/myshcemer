@@ -89,7 +89,11 @@ class ActiveWorkout {
   /// Нечего терять: ни одного сделанного упражнения или подхода.
   bool get blank => done.isEmpty && set == 1 && side == 0 && !rate;
 
-  bool resumable(DateTime now) => now.difference(at) < window;
+  /// Часы перевели назад: отметка «из будущего» не даёт продолжать занятие бесконечно.
+  bool resumable(DateTime now) {
+    final d = now.difference(at);
+    return !d.isNegative && d < window;
+  }
 
   /// План с прежними дозами. Комплекс могли изменить: строка ищется по номеру, затем по упражнению.
   List<PlanItem> plan(Content c, Routine? r) => [

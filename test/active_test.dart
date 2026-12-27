@@ -163,6 +163,7 @@ void main() {
     final a = draft(s, routine(s));
     expect(a.resumable(a.at.add(const Duration(hours: 5))), isTrue);
     expect(a.resumable(a.at.add(const Duration(hours: 6))), isFalse);
+    expect(a.resumable(a.at.subtract(const Duration(days: 1))), isFalse);
   });
 
   Future<void> open(WidgetTester t, Widget w) async {

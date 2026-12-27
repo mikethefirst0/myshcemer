@@ -313,6 +313,15 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  /// Отменяет сохранение: убирает новую отметку и возвращает заменённую на прежнее место.
+  void undoPain(PainNote saved, PainNote? previous, int index) {
+    if (!pains.remove(saved)) return;
+    if (previous != null && !pains.contains(previous)) {
+      pains.insert(index.clamp(0, pains.length), previous);
+    }
+    changed();
+  }
+
   /// Все выполнения упражнения от старых к новым.
   List<(DateTime, DoneExercise)> historyOf(String id) => [
     for (final w in workouts)
