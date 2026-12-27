@@ -822,6 +822,8 @@ const en = <String, String>{
   'Открыть настройки уведомлений не удалось': 'Could not open notification settings',
   'Из-за боли упражнения на эту зону убраны из тренировки': 'Because of pain, exercises for this area are removed from the workout',
   'Из-за боли оставшиеся упражнения на эту зону полегче: на подход меньше': 'Because of pain, the remaining exercises for this area are easier: one set fewer',
+  'Сделано {0} из {1}. Вернитесь и продолжите занятие': 'Done {0} of {1}. Come back and continue the workout',
+  'Если уйти из приложения посреди занятия, через 30 минут придёт напоминание продолжить — пока занятие можно возобновить (6 часов после последней отметки). С 22:00 до 8:00 напоминание ждёт утра. Нажатие на него сразу откроет тренировку с того же места.': 'If you leave the app during a workout, in 30 minutes a reminder will offer to continue while the workout can still be resumed (6 hours after the last mark). Between 22:00 and 8:00 the reminder waits until morning. Tap it to reopen the workout at the same place.',
 };
 
 const enPlural = <String, (String, String)>{

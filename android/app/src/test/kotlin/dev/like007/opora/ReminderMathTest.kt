@@ -118,6 +118,21 @@ class ReminderMathTest {
     }
 
     @Test
+    fun `unfinished workout reminder fires only while the draft can be resumed`() {
+        // One-off at 10:30, x = 330 minutes until the draft expires (last mark at 10:00, 6-hour window).
+        val base = at(msk, 2026, 3, 2, 10, 30)
+        val s = ReminderSlot("@active", minuteOfDay = 10 * 60 + 30, on = "2026-3-2", everyMin = 330)
+        assertEquals(base, ReminderMath.nextAt(listOf(s), at(msk, 2026, 3, 2, 10, 0), msk))
+        assertTrue(ReminderMath.fires(s, base, base + 60_000, msk))
+        // Exactly x minutes late still fires: the draft is resumable until the last second of the window.
+        assertTrue(ReminderMath.fires(s, base, base + 330 * 60_000, msk))
+        assertFalse(ReminderMath.fires(s, base, base + 331 * 60_000, msk))
+        val late = at(msk, 2026, 3, 2, 10, 31)
+        assertFalse(ReminderMath.fires(s, late, late, msk))
+        assertNull(ReminderMath.nextAt(listOf(s), at(msk, 2026, 3, 2, 10, 30), msk))
+    }
+
+    @Test
     fun `weekday numbers match Dart`() {
         val monday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 2, 12, 0) }
         val sunday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 8, 12, 0) }

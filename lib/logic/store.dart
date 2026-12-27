@@ -9,6 +9,7 @@ import '../data/content.dart';
 import '../host.dart';
 import '../l10n.dart';
 import 'active.dart';
+import 'active_reminder.dart';
 import 'backup.dart';
 import 'models.dart';
 import 'pain.dart';
@@ -746,9 +747,14 @@ class Store extends ChangeNotifier {
   ];
 
   /// Что передать системе для напоминаний. Сделанный сегодня комплекс не напоминает о себе.
-  List<Map<String, dynamic>> get reminders {
-    final t = DateTime.now(), p = planner;
+  List<Map<String, dynamic>> get reminders => remindersAt(DateTime.now());
+
+  /// [reminders] на момент [now]; время вынесено параметром для тестов.
+  List<Map<String, dynamic>> remindersAt(DateTime now) {
+    final t = now, p = planner;
     final rd = retestDay;
+    final a = active;
+    final ar = a == null ? null : activeReminderFor(a, now);
     // После любой записанной нагрузки перерыв не нужен, пока не пройдёт интервал.
     final quiet = workouts.isEmpty
         ? 0
@@ -787,6 +793,18 @@ class Store extends ChangeNotifier {
             'd': r.days.toList()..sort(),
             if (routineDone(r)) 'done': '${t.year}-${t.month}-${t.day}',
           },
+      // An unfinished workout reminds about itself once, while its draft can still be resumed.
+      if (a != null && ar != null)
+        {
+          'id': '@active',
+          'n': tr('Незаконченная тренировка'),
+          's': tr('Сделано ${a.done.length} из ${a.items.length}. Вернитесь и продолжите занятие'),
+          't': ar.at.hour * 60 + ar.at.minute,
+          'd': const <int>[],
+          'on': '${ar.at.year}-${ar.at.month}-${ar.at.day}',
+          // Minutes until the draft stops being resumable: a late alarm is ignored on the device.
+          'x': (ar.until.difference(ar.at).inSeconds / 60).ceil(),
+        },
     ];
   }
 

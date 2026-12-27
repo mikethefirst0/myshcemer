@@ -27,12 +27,18 @@ class ReminderReceiver : BroadcastReceiver() {
 object Reminders {
     private const val CHANNEL = "routines"
     private const val BREAKS = "breaks"
+    private const val ACTIVE = "active"
+    private const val ACTIVE_ID = "@active"
     private const val LATE = 2 * 3600_000L
 
     private fun prefs(c: Context) = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
     fun save(c: Context, json: String) {
         prefs(c).edit().putString("list", json).commit()
+        // The unfinished workout reminder leaves the status bar as soon as the list stops asking for it.
+        val list = try { JSONArray(json) } catch (_: Exception) { JSONArray() }
+        val wanted = (0 until list.length()).any { list.optJSONObject(it)?.optString("id") == ACTIVE_ID }
+        if (!wanted) c.getSystemService(NotificationManager::class.java)?.cancel(ACTIVE_ID.hashCode())
         schedule(c)
     }
 
@@ -82,6 +88,9 @@ object Reminders {
             nm.createNotificationChannel(
                 NotificationChannel(BREAKS, c.getString(R.string.channel_breaks), NotificationManager.IMPORTANCE_DEFAULT)
             )
+            nm.createNotificationChannel(
+                NotificationChannel(ACTIVE, c.getString(R.string.channel_active), NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
         // now читается один раз на вызов, а не на каждый пункт: на поведение это не влияет.
         val now = System.currentTimeMillis()
@@ -91,7 +100,11 @@ object Reminders {
             if (!ReminderMath.fires(s, at, now)) continue
             val id = s.id
             val x = s.everyMin * 60_000L
-            val channel = if (id == "@desk") BREAKS else CHANNEL
+            val channel = when (id) {
+                "@desk" -> BREAKS
+                ACTIVE_ID -> ACTIVE
+                else -> CHANNEL
+            }
             val open = Intent(c, HostActivity::class.java)
                 .setAction("open:$id")
                 .putExtra("routine", id)

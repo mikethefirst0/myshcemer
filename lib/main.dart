@@ -7,18 +7,21 @@ import 'ui.dart';
 import 'data/content.dart';
 import 'host.dart';
 import 'l10n.dart';
+import 'logic/active_reminder.dart';
 import 'logic/health.dart';
 import 'logic/models.dart';
 import 'logic/store.dart';
 import 'palette.dart';
 import 'screens/onboarding.dart';
 import 'screens/pain.dart';
+import 'screens/player.dart';
 import 'screens/routines.dart';
 import 'screens/settings.dart';
 import 'screens/shell.dart';
 import 'screens/today.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/safety.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -157,17 +160,30 @@ void _wire() {
   // Язык приложения могли сменить в настройках телефона.
   _life = AppLifecycleListener(
     onResume: () {
+      _inFront = true;
       Store.I.recheckHealth();
       Store.I.recheckNotify();
       Store.I.syncLang();
       _sync();
     },
+    // The player saves the last mark without notifying the store: read the fresh draft when leaving.
+    onHide: _toBackground,
+    onPause: _toBackground,
   );
   WidgetsBinding.instance.addObserver(_locales);
 }
 
 // ignore: unused_element
 AppLifecycleListener? _life;
+
+/// Whether the app is in front. The unfinished workout reminder is scheduled only in the background.
+bool _inFront = true;
+
+void _toBackground() {
+  if (!_inFront) return;
+  _inFront = false;
+  _remind();
+}
 
 /// Язык сменился, пока приложение открыто: интерфейс переключается сразу.
 class _Locales with WidgetsBindingObserver {
@@ -198,13 +214,28 @@ final _nav = GlobalKey<NavigatorState>();
 
 String? _sent;
 void _remind() {
-  final j = jsonEncode(Store.I.reminders);
+  final j = jsonEncode(remindersForHost(Store.I.reminders, foreground: _inFront));
   if (j != _sent) Host.remind(_sent = j);
 }
 
 /// Переход из уведомления, виджета или быстрого действия значка.
 void openLink(String id) {
   if (!Store.I.onboarded) return;
+  // Напоминание о незаконченной тренировке сразу продолжает её, пока черновик можно возобновить.
+  if (id == '@active') {
+    final a = Store.I.active;
+    if (a != null && a.resumable(DateTime.now())) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _nav.currentContext;
+        _nav.currentState?.popUntil((r) => r.isFirst);
+        shellKey.currentState?.tab(0);
+        if (c != null && c.mounted) startGuarded(c, () => go(c, Player.resume(a)));
+      });
+      WidgetsBinding.instance.scheduleFrame();
+      return;
+    }
+    id = '@today';
+  }
   // Виджет на рабочем столе и напоминание о проверке открывают вкладку «Сегодня».
   if (id == '@today' || id == '@test') {
     WidgetsBinding.instance.addPostFrameCallback((_) {
