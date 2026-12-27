@@ -34,6 +34,7 @@ class _OnboardingState extends State<Onboarding> {
   void _finish() {
     Store.I
       ..profile = p
+      ..redFlags = _flag == true
       ..onboarded = true
       ..changed();
   }

@@ -4,6 +4,7 @@ import '../data/content.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
+import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'settings.dart';
 import 'test_run.dart';
@@ -248,7 +249,7 @@ class ArticleScreen extends StatelessWidget {
                   for (final id in b.skip(1))
                     AppCard(
                       padding: const EdgeInsets.all(10),
-                      onTap: () => go(context, TestRun([id])),
+                      onTap: () => startGuarded(context, () => go(context, TestRun([id]))),
                       child: Row(
                         children: [
                           AnimThumb(c.tests[id]!.anim, size: 64),

@@ -12,6 +12,7 @@ import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'pain.dart';
 import 'player.dart';
@@ -67,9 +68,12 @@ class TodayScreen extends StatelessWidget {
           Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
         ],
         button: s.doneToday
-            ? OutlinedButton(onPressed: () => _start(context, items), child: const Text('Сделать ещё одну'))
+            ? OutlinedButton(
+                onPressed: s.redFlags ? null : () => _start(context, items),
+                child: const Text('Сделать ещё одну'),
+              )
             : FilledButton.icon(
-                onPressed: () => _start(context, items),
+                onPressed: s.redFlags ? null : () => _start(context, items),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Начать тренировку'),
               ),
@@ -77,6 +81,7 @@ class TodayScreen extends StatelessWidget {
       children: [
         if (s.saveFailed)
           const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+        if (s.redFlags) const SafetyBanner(),
         if (s.seen != appVersion) const _News(),
         if (s.lastScreening != null) _WeekStrip(s),
         if (s.doneToday)
@@ -197,8 +202,12 @@ class TodayScreen extends StatelessWidget {
         : 'За эту неделю $w мин. Ориентир ВОЗ: от 150';
   }
 
-  static void _start(BuildContext c, List<PlanItem> items) =>
-      go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program'));
+  static void _start(BuildContext c, List<PlanItem> items) {
+    startGuarded(
+      c,
+      () => go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program')),
+    );
+  }
 }
 
 const whatsNew = [
@@ -476,17 +485,23 @@ class CheckButtons extends StatelessWidget {
         ],
       ),
     );
+    final blocked = Store.I.redFlags;
     return Row(
       children: [
         Expanded(
           child: FilledButton(
-            onPressed: () => go(context, const TestRun(expressQueue)),
+            onPressed: blocked
+                ? null
+                : () => startGuarded(context, () => go(context, const TestRun(expressQueue))),
             child: label('Короткая', minutesOf(expressQueue)),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: OutlinedButton(onPressed: () => go(context, TestRun(q)), child: label('Полная', minutesOf(q))),
+          child: OutlinedButton(
+            onPressed: blocked ? null : () => startGuarded(context, () => go(context, TestRun(q))),
+            child: label('Полная', minutesOf(q)),
+          ),
         ),
       ],
     );
@@ -577,7 +592,10 @@ class _QuickScreenState extends State<QuickScreen> {
           ? null
           : BottomPanel(
               child: FilledButton.icon(
-                onPressed: () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
+                onPressed: () => startGuarded(
+                  context,
+                  () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
+                ),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Начать'),
               ),

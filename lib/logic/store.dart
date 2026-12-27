@@ -29,6 +29,9 @@ class Store extends ChangeNotifier {
   Profile profile = Profile();
   bool onboarded = false;
   bool saveFailed = false;
+
+  /// Ответ о красных флагах: тесты и тренировки недоступны, пока не разрешит врач.
+  bool redFlags = false;
   String theme = 'system', palette = 'petrol', name = 'sys';
   bool black = false;
 
@@ -93,6 +96,7 @@ class Store extends ChangeNotifier {
     'v': 1,
     'profile': profile.toJson(),
     'onboarded': onboarded,
+    'redFlags': redFlags,
     'theme': theme,
     'palette': palette,
     'black': black,
@@ -120,6 +124,7 @@ class Store extends ChangeNotifier {
   void _read(Map<String, dynamic> j) {
     profile = Profile.fromJson(j['profile']);
     onboarded = j['onboarded'] ?? false;
+    redFlags = j['redFlags'] ?? false;
     theme = j['theme'] ?? 'system';
     palette = j['palette'] ?? 'petrol';
     black = j['black'] ?? false;
@@ -184,6 +189,7 @@ class Store extends ChangeNotifier {
     retest = false;
     profile = Profile();
     onboarded = false;
+    redFlags = false;
     start = null;
     tests = [];
     workouts = [];

@@ -5,6 +5,7 @@ import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/body_map.dart';
 import '../widgets/common.dart';
+import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'test_run.dart';
 import 'today.dart';
@@ -21,6 +22,7 @@ class _TestsScreenState extends State<TestsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = Content.I, st = Store.I.state;
+    final blocked = Store.I.redFlags;
     final known = st.values.where((x) => x.status != Status.none).length;
     final regions = _region.isEmpty ? regionNames.keys.toList() : [_region];
     return StagePage(
@@ -49,6 +51,7 @@ class _TestsScreenState extends State<TestsScreen> {
         ),
       ),
       children: [
+        if (blocked) const SafetyBanner(),
         const CheckButtons(),
         const SizedBox(height: 12),
         const Warn([
@@ -60,14 +63,16 @@ class _TestsScreenState extends State<TestsScreen> {
         for (final r in regions) ...[
           H(
             regionNames[r]!,
-            action: 'Тесты зоны',
-            onAction: () {
-              final ids = [
-                for (final t in c.tests.values)
-                  if (c.muscles[t.muscles.first]!.region == r) t.id,
-              ];
-              go(context, TestRun(ids));
-            },
+            action: blocked ? null : 'Тесты зоны',
+            onAction: blocked
+                ? null
+                : () {
+                    final ids = [
+                      for (final t in c.tests.values)
+                        if (c.muscles[t.muscles.first]!.region == r) t.id,
+                    ];
+                    startGuarded(context, () => go(context, TestRun(ids)));
+                  },
           ),
           AppCard(
             padding: const EdgeInsets.symmetric(vertical: 6),

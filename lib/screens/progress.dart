@@ -13,6 +13,7 @@ import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/chart.dart';
 import '../widgets/common.dart';
+import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'pain.dart';
 import 'test_run.dart';
@@ -352,7 +353,7 @@ class _TestCard extends StatelessWidget {
         if (low(x) != null) scoreValue(t, low(x)!, Store.I.profile),
     ];
     return AppCard(
-      onTap: () => go(context, TestRun([t.id])),
+      onTap: () => startGuarded(context, () => go(context, TestRun([t.id]))),
       child: Row(
         children: [
           Expanded(

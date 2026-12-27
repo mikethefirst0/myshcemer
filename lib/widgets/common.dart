@@ -241,7 +241,8 @@ class Bullet extends StatelessWidget {
 class Warn extends StatelessWidget {
   final List<String> items;
   final String? title;
-  const Warn(this.items, {super.key, this.title});
+  final Widget? action;
+  const Warn(this.items, {super.key, this.title, this.action});
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 14),
@@ -256,6 +257,7 @@ class Warn extends StatelessWidget {
             child: Text(title!, style: context.tt.titleSmall?.copyWith(color: context.cs.onSecondaryContainer)),
           ),
         for (final i in items) Bullet(i[0].toUpperCase() + i.substring(1), icon: Icons.warning_amber_rounded),
+        if (action != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: action),
       ],
     ),
   );

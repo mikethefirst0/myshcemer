@@ -12,6 +12,7 @@ import '../widgets/anim_view.dart';
 import '../widgets/body_map.dart';
 import '../widgets/chart.dart';
 import '../widgets/common.dart';
+import '../widgets/safety.dart';
 import 'knowledge.dart';
 import 'player.dart';
 import 'routines.dart';
@@ -123,7 +124,10 @@ class ExerciseScreen extends StatelessWidget {
         children: [
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => go(context, Player(items: [item], title: e.name, kind: 'single')),
+              onPressed: () => startGuarded(
+                context,
+                () => go(context, Player(items: [item], title: e.name, kind: 'single')),
+              ),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Делать'),
             ),
@@ -391,7 +395,7 @@ class MuscleScreen extends StatelessWidget {
           for (final t in tests)
             AppCard(
               padding: const EdgeInsets.all(10),
-              onTap: () => go(context, TestRun([t.id])),
+              onTap: () => startGuarded(context, () => go(context, TestRun([t.id]))),
               child: Row(
                 children: [
                   AnimThumb(t.anim),

@@ -164,6 +164,29 @@ class SettingsScreen extends StatelessWidget {
               'Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.',
               style: context.tt.bodySmall,
             ),
+            const H('Здоровье'),
+            _switch(
+              context,
+              'Ограничение по здоровью',
+              'Не проходить тесты и тренировки, пока не разрешит врач',
+              s.redFlags,
+              (v) async {
+                if (v) {
+                  s.redFlags = true;
+                  s.changed();
+                  return;
+                }
+                final ok = await confirm(
+                  context,
+                  'Снять ограничение?',
+                  'Тесты и тренировки станут доступны. Снимайте ограничение после осмотра врача.',
+                  'Снять',
+                );
+                if (!ok) return;
+                s.redFlags = false;
+                s.changed();
+              },
+            ),
             const H('Данные'),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
