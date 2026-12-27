@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'pain.dart';
+import 'shell.dart';
 import 'test_run.dart';
 import 'today.dart';
 
@@ -80,11 +81,32 @@ class ProgressScreen extends StatelessWidget {
         ),
       ),
       children: [
+        if (s.redFlags) const SafetyBanner(),
         if (s.workouts.isEmpty && s.tests.isEmpty)
           AppCard(
-            child: Text(
-              'Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.',
-              style: context.tt.bodyLarge,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.redFlags
+                      ? 'Здесь появятся тренировки и результаты тестов.'
+                      : 'Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.',
+                  style: context.tt.bodyLarge,
+                ),
+                if (!s.redFlags) ...[
+                  const SizedBox(height: 14),
+                  const CheckButtons(),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Shell.of(context).tab(0),
+                      icon: const Icon(Icons.today_outlined, size: 19),
+                      label: const Text('К тренировке на сегодня'),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         const H('Последние шесть недель'),

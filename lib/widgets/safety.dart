@@ -60,7 +60,7 @@ Future<void> startGuarded(BuildContext c, VoidCallback start) async {
   if (await safetyAllowed(c) && c.mounted) start();
 }
 
-/// Объясняет ограничение на вкладках «Сегодня» и «Тест».
+/// Объясняет ограничение на вкладках «Сегодня», «Тест» и «Прогресс».
 class SafetyBanner extends StatelessWidget {
   const SafetyBanner({super.key});
   @override

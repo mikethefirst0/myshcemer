@@ -762,6 +762,8 @@ const en = <String, String>{
   'Выйти': 'Leave',
   'Выйти без сохранения?': 'Leave without saving?',
   'Изменения не сохранятся.': 'Changes will not be saved.',
+  'Здесь появятся тренировки и результаты тестов.': 'Workouts and test results will appear here.',
+  'К тренировке на сегодня': 'Go to today\'s workout',
 };
 
 const enPlural = <String, (String, String)>{
