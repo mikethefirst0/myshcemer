@@ -259,16 +259,16 @@ class _RoutineScreenState extends State<RoutineScreen> {
 
   Widget _reminder(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8),
-    child: ListTile(
+    child: PendingSwitchTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      onTap: _pickTime,
       leading: Icon(r.time == null ? Icons.notifications_none : Icons.notifications_active_outlined),
       title: Text(r.time == null ? 'Напоминать' : 'Напомним в ${clock(r.time!)}', style: context.tt.titleSmall),
       subtitle: Text(
         r.time == null ? 'В дни занятий, в выбранное время' : 'В отмеченные дни',
         style: context.tt.bodySmall,
       ),
-      trailing: Switch(value: r.time != null, onChanged: (v) => v ? _pickTime() : _edit(() => r.time = null)),
+      value: r.time != null,
+      onChanged: (v) => v ? _pickTime() : _edit(() => r.time = null),
     ),
   );
 

@@ -76,12 +76,16 @@ class SheetUndoBar extends StatelessWidget {
 class PendingSwitchTile extends StatefulWidget {
   final Widget title;
   final Widget subtitle;
+  final Widget? leading;
+  final EdgeInsetsGeometry? contentPadding;
   final bool value;
   final FutureOr<void> Function(bool) onChanged;
   const PendingSwitchTile({
     super.key,
     required this.title,
     required this.subtitle,
+    this.leading,
+    this.contentPadding,
     required this.value,
     required this.onChanged,
   });
@@ -107,6 +111,8 @@ class _PendingSwitchTileState extends State<PendingSwitchTile> {
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
+    secondary: widget.leading,
+    contentPadding: widget.contentPadding,
     title: Row(
       children: [
         Expanded(child: widget.title),

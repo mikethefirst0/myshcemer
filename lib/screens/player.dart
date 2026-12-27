@@ -57,6 +57,7 @@ class _PlayerState extends State<Player> {
 
   /// Таймер запущен человеком: дальше стороны, отдых и подходы этого упражнения идут сами.
   bool _auto = false;
+  bool _voiceBusy = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
 
@@ -91,20 +92,29 @@ class _PlayerState extends State<Player> {
   }
 
   Future<void> _toggleVoice() async {
+    if (_voiceBusy) return;
     final s = Store.I;
     if (s.voice) {
       s.voice = false;
       Host.hush();
-    } else {
-      if (!await Host.voice()) {
-        if (mounted) toast(context, noVoice);
+      s.changed();
+      if (mounted) setState(() {});
+      return;
+    }
+    setState(() => _voiceBusy = true);
+    try {
+      final ok = await Host.voice();
+      if (!mounted) return;
+      if (!ok) {
+        toast(context, noVoice);
         return;
       }
       s.voice = true;
       _announce();
+      s.changed();
+    } finally {
+      if (mounted) setState(() => _voiceBusy = false);
     }
-    s.changed();
-    if (mounted) setState(() {});
   }
 
   @override
@@ -363,8 +373,10 @@ class _PlayerState extends State<Player> {
                 if (Host.android)
                   IconButton(
                     tooltip: tr(Store.I.voice ? 'Выключить голос' : 'Включить голос'),
-                    onPressed: _toggleVoice,
-                    icon: Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
+                    onPressed: _voiceBusy ? null : _toggleVoice,
+                    icon: _voiceBusy
+                        ? const PendingSpinner()
+                        : Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                   ),
                 if (_s != _S.rate) TextButton(onPressed: _skip, child: const Text('Пропустить')),
               ],
