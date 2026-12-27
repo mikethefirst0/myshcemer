@@ -771,6 +771,8 @@ const en = <String, String>{
   'Удалить результат теста?': 'Delete test result?',
   '{0}, {1}. План пересчитается по оставшимся замерам.': '{0}, {1}. The plan will be recalculated from the remaining results.',
   'Результат удалён': 'Result deleted',
+  'Пропустить упражнение?': 'Skip this exercise?',
+  'Упражнение не попадёт в запись. Уже выполненные упражнения останутся.': 'This exercise will not be recorded. Exercises you already completed will stay.',
 };
 
 const enPlural = <String, (String, String)>{

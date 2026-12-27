@@ -58,6 +58,7 @@ class _PlayerState extends State<Player> {
   PlanItem get it => widget.items[_i];
   bool get timed => it.ex.dose.sec;
   bool get _hands => _auto && timed && Store.I.chain;
+  bool get _dirty => _end != null || _side == 1 || _set > 1 || _s == _S.rest;
   String get _sideName => _side == 0 ? 'Левая сторона' : 'Правая сторона';
 
   void _say(String s) {
@@ -228,6 +229,21 @@ class _PlayerState extends State<Player> {
     _announce();
   }
 
+  Future<void> _skip() async {
+    if (!_dirty) {
+      _advance();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Пропустить упражнение?',
+      'Упражнение не попадёт в запись. Уже выполненные упражнения останутся.',
+      'Пропустить',
+      danger: true,
+    );
+    if (ok && mounted) _advance();
+  }
+
   void _finish() {
     _tick.stop();
     Host.hush();
@@ -284,7 +300,7 @@ class _PlayerState extends State<Player> {
                     onPressed: _toggleVoice,
                     icon: Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                   ),
-                if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить')),
+                if (_s != _S.rate) TextButton(onPressed: _skip, child: const Text('Пропустить')),
               ],
               bottom: Segments(widget.items.length, _i),
             ),

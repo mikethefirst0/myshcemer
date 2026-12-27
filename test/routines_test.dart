@@ -564,6 +564,89 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('чистый пропуск упражнения в тренировке не просит подтверждения', (t) async {
+    size(t, 386, 835, 1.25);
+    final s = fresh();
+    final ex = c.exercises.values
+        .where(
+          (e) =>
+              e.type == 'str' &&
+              !e.dose.sec &&
+              !e.dose.two &&
+              e.dose.hi >= 12 &&
+              e.dose.lo <= 10 &&
+              s.planner.allowed(e),
+        )
+        .take(2)
+        .toList();
+    expect(ex.length, 2);
+    final r = s.addRoutine('Мини', [
+      RoutineItem(ex[0].id, 2, 10, 0),
+      RoutineItem(ex[1].id, 2, 10, 0),
+    ]);
+    await open(t, RoutineScreen(r));
+    await t.tap(find.text('Начать'));
+    await settle(t);
+    expect(find.text('1 из 2'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Пропустить упражнение?'), findsNothing);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+  });
+
+  testWidgets('пропуск частично выполненного упражнения просит подтверждения', (t) async {
+    size(t, 386, 835, 1.25);
+    final s = fresh();
+    final ex = c.exercises.values
+        .where(
+          (e) =>
+              e.type == 'str' &&
+              !e.dose.sec &&
+              !e.dose.two &&
+              e.dose.hi >= 12 &&
+              e.dose.lo <= 10 &&
+              s.planner.allowed(e),
+        )
+        .take(2)
+        .toList();
+    expect(ex.length, 2);
+    final r = s.addRoutine('Мини', [
+      RoutineItem(ex[0].id, 1, 10, 0),
+      RoutineItem(ex[1].id, 2, 10, 30),
+    ]);
+    await open(t, RoutineScreen(r));
+    await t.tap(find.text('Начать'));
+    await settle(t);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    await t.tap(find.text('Легко'));
+    await settle(t);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+    await t.tap(find.text('Подход сделан'));
+    await settle(t);
+    expect(find.text('Продолжить'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Пропустить упражнение?'), findsOneWidget);
+    expect(find.text('Упражнение не попадёт в запись. Уже выполненные упражнения останутся.'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Отмена'));
+    await settle(t);
+    expect(find.text('Пропустить упражнение?'), findsNothing);
+    expect(find.text('Продолжить'), findsOneWidget);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Пропустить'));
+    await settle(t, 12);
+    expect(find.text('Пропустить упражнение?'), findsNothing);
+    expect(find.text('Тренировка записана'), findsOneWidget);
+    expect(s.workouts.length, 1);
+    expect(s.workouts.single.items.single.id, ex[0].id);
+  });
+
   testWidgets('комплекс проходится до конца, пустой черновик исчезает', (t) async {
     size(t, 386, 835, 1.25);
     final s = fresh()..palette = 'forest';
