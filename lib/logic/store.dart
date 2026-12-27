@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/content.dart';
 import '../host.dart';
 import '../l10n.dart';
+import 'active.dart';
 import 'models.dart';
 import 'pain.dart';
 import 'planner.dart';
@@ -53,6 +54,9 @@ class Store extends ChangeNotifier {
   List<Routine> routines = [];
   List<PainNote> pains = [];
 
+  /// Незаконченная тренировка. Хранится вместе с данными, но в копию не попадает.
+  ActiveWorkout? active;
+
   /// Записывать тренировки в Health Connect.
   bool health = false;
 
@@ -84,11 +88,22 @@ class Store extends ChangeNotifier {
       final j = jsonDecode(s);
       if (j is! Map<String, dynamic>) throw const FormatException('stored data is not an object');
       _read(j);
+      active = _readActive(j['active']);
     } catch (_) {
       _read(current);
       try {
         await _sp!.setString(_unreadableKey, s);
       } catch (_) {}
+    }
+  }
+
+  /// Повреждённый черновик не должен мешать загрузке остальных данных.
+  ActiveWorkout? _readActive(Object? j) {
+    if (j is! Map<String, dynamic>) return null;
+    try {
+      return ActiveWorkout.fromJson(j, c);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -174,6 +189,7 @@ class Store extends ChangeNotifier {
     }
     // Копия переносит данные, а не историю знакомства с версиями.
     seen = backup['seen'];
+    active = null;
     langSync = false;
     changed();
   }
@@ -199,6 +215,7 @@ class Store extends ChangeNotifier {
     pinned = [];
     routines = [];
     pains = [];
+    active = null;
     changed();
   }
 
@@ -246,7 +263,9 @@ class Store extends ChangeNotifier {
 
   Future<void> _save() async {
     try {
-      final ok = await _sp?.setString(_key, jsonEncode(toJson())) ?? false;
+      final ok =
+          await _sp?.setString(_key, jsonEncode({...toJson(), if (active != null) 'active': active!.toJson()})) ??
+          false;
       if (saveFailed == ok) {
         saveFailed = !ok;
         notifyListeners();
@@ -352,8 +371,39 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  Routine? routineOf(ActiveWorkout a) => routines.where((r) => r.id == a.routine).firstOrNull;
+
+  /// Запоминает место в тренировке. Экраны не перестраиваются: занятие идёт поверх них.
+  void keepActive(ActiveWorkout a) {
+    // Начали другое занятие: сделанное в прежнем уходит в историю, а не теряется.
+    if (active != null && active!.started != a.started) finishActive();
+    active = a;
+    _save();
+  }
+
+  /// Забывает занятие, начатое в started. Чужой черновик не трогает.
+  void dropActive(DateTime started) {
+    if (active?.started != started) return;
+    active = null;
+    changed();
+  }
+
+  /// Записывает сделанное в прерванной тренировке датой последней отметки.
+  List<String> finishActive() {
+    final a = active;
+    if (a == null) return const [];
+    if (a.done.isEmpty) {
+      dropActive(a.started);
+      return const [];
+    }
+    final r = routineOf(a);
+    return addWorkout(a.workout(a.at, r?.name ?? a.title), routine: r, own: a.own(r), session: a.started);
+  }
+
   /// own: отзывы по строкам своего комплекса в том же порядке, что и w.items.
-  List<String> addWorkout(Workout w, {Routine? routine, List<RoutineItem?> own = const []}) {
+  /// session: начало занятия, черновик которого исчезает в той же записи на диск.
+  List<String> addWorkout(Workout w, {Routine? routine, List<RoutineItem?> own = const [], DateTime? session}) {
+    if (session != null && active?.started == session) active = null;
     if (w.kind == 'program') start ??= day(w.date);
     workouts.add(w);
     final notes = <String>[];

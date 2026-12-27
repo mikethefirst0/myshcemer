@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../host.dart';
 import '../palette.dart';
 import '../data/content.dart';
+import '../logic/active.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
@@ -29,7 +31,15 @@ class Player extends StatefulWidget {
 
   /// Свой комплекс, дозы которого меняются по отзывам.
   final Routine? routine;
-  const Player({super.key, required this.items, required this.title, required this.kind, this.routine});
+
+  /// Прерванное занятие, которое нужно продолжить.
+  final ActiveWorkout? from;
+  const Player({super.key, required this.items, required this.title, required this.kind, this.routine, this.from});
+
+  factory Player.resume(ActiveWorkout a) {
+    final r = Store.I.routineOf(a);
+    return Player(items: a.plan(Store.I.c, r), title: r?.name ?? a.title, kind: a.kind, routine: r, from: a);
+  }
 
   /// Часы таймера. Тесты подставляют свои.
   static DateTime Function() now = DateTime.now;
@@ -49,9 +59,14 @@ class _PlayerState extends State<Player> {
   bool _auto = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
-  final _started = DateTime.now();
+
+  /// Начало занятия и начало текущего показа экрана. После продолжения они разные.
+  late final DateTime _started;
+  final _shown = DateTime.now();
   final _done = <DoneExercise>[];
-  final _own = <RoutineItem?>[];
+
+  /// Номера упражнений из widget.items в порядке _done.
+  final _rows = <int>[];
   List<String> _notes = [];
   Workout? _saved;
 
@@ -95,8 +110,22 @@ class _PlayerState extends State<Player> {
   @override
   void initState() {
     super.initState();
-    _kg = it.kg;
-    _announce();
+    final a = widget.from;
+    _started = a?.started ?? _shown;
+    if (a == null) {
+      _kg = it.kg;
+    } else {
+      _i = a.index;
+      _set = a.set;
+      _side = a.side;
+      _kg = a.kg;
+      _kcal = a.kcal;
+      _secs = a.seconds;
+      _done.addAll(a.done);
+      _rows.addAll(a.rows);
+      if (a.rate) _s = _S.rate;
+    }
+    if (_s == _S.work) _announce();
     WakelockPlus.enable().catchError((_) {});
   }
 
@@ -105,7 +134,42 @@ class _PlayerState extends State<Player> {
     _tick.stop();
     Host.hush();
     WakelockPlus.disable().catchError((_) {});
+    // Плеер могли закрыть переходом из виджета: экраны под ним ещё не знают о черновике.
+    if (Store.I.active?.started == _started) scheduleMicrotask(Store.I.changed);
     super.dispose();
+  }
+
+  /// Место в занятии. Отдых не восстанавливаем: к возвращению он уже прошёл.
+  ActiveWorkout _snapshot() {
+    final now = DateTime.now();
+    return ActiveWorkout(
+      started: _started,
+      at: now,
+      title: widget.title,
+      kind: widget.kind,
+      routine: widget.routine?.id,
+      items: ActiveWorkout.itemsOf(widget.items, widget.routine),
+      index: _i,
+      set: _s == _S.rest ? _set + 1 : _set,
+      side: _side,
+      rate: _s == _S.rate,
+      kg: _kg,
+      done: [..._done],
+      rows: [..._rows],
+      elapsed: (widget.from?.elapsed ?? 0) + now.difference(_shown).inSeconds,
+      seconds: _secs,
+      kcal: _kcal,
+    );
+  }
+
+  void _keep() {
+    final a = _snapshot();
+    a.blank ? Store.I.dropActive(_started) : Store.I.keepActive(a);
+  }
+
+  void _setKg(double v) {
+    setState(() => _kg = v);
+    _keep();
   }
 
   void _count(int s, VoidCallback done, [int? total]) {
@@ -185,6 +249,7 @@ class _PlayerState extends State<Player> {
         _count(it.rest, _afterRest);
       }
     });
+    _keep();
     if (more) _next();
   }
 
@@ -205,7 +270,7 @@ class _PlayerState extends State<Player> {
 
   void _rate(String f) {
     tick();
-    _own.add(it.src);
+    _rows.add(_i);
     _done.add(DoneExercise(it.ex.id, it.sets, it.target, f, _kg));
     _kcal += it.kcal(Store.I.profile.weight);
     _secs += it.seconds;
@@ -226,6 +291,7 @@ class _PlayerState extends State<Player> {
       _s = _S.work;
       _auto = false;
     });
+    _keep();
     _announce();
   }
 
@@ -248,18 +314,18 @@ class _PlayerState extends State<Player> {
     _tick.stop();
     Host.hush();
     if (_done.isEmpty) {
+      Store.I.dropActive(_started);
       Navigator.pop(context);
       return;
     }
-    // Реальное время, но без забытого на паузе телефона.
-    final real = DateTime.now().difference(_started).inSeconds;
-    final secs = math.max(30, math.min(real, (_secs * 1.6).round()));
-    // Меньше половины программы не считаем полной тренировкой.
-    final kind = (widget.kind == 'program' || widget.kind == 'own') && _done.length * 2 < widget.items.length
-        ? 'quick'
-        : widget.kind;
-    final w = Workout(DateTime.now(), widget.title, kind, secs, _kcal, _done);
-    _notes = Store.I.addWorkout(w, routine: widget.routine, own: _own);
+    final a = _snapshot();
+    final w = a.workout(a.at, widget.title);
+    _notes = Store.I.addWorkout(
+      w,
+      routine: widget.routine,
+      own: [for (final n in _rows) widget.items[n].src],
+      session: _started,
+    );
     setState(() {
       _saved = w;
       _s = _S.done;
@@ -545,13 +611,13 @@ class _PlayerState extends State<Player> {
                 Expanded(child: Text('Вес гантели: ${fmt(_kg)} кг', style: context.tt.titleSmall)),
                 IconButton.outlined(
                   tooltip: tr('Меньше'),
-                  onPressed: _kg > 0 ? () => setState(() => _kg -= .5) : null,
+                  onPressed: _kg > 0 ? () => _setKg(_kg - .5) : null,
                   icon: const Icon(Icons.remove),
                 ),
                 const SizedBox(width: 6),
                 IconButton.outlined(
                   tooltip: tr('Больше'),
-                  onPressed: () => setState(() => _kg += .5),
+                  onPressed: () => _setKg(_kg + .5),
                   icon: const Icon(Icons.add),
                 ),
               ],

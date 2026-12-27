@@ -5,6 +5,7 @@ import '../ui.dart';
 import '../data/content.dart';
 import '../host.dart';
 import '../palette.dart';
+import '../logic/active.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/runload.dart';
@@ -45,6 +46,9 @@ class TodayScreen extends StatelessWidget {
     final s = Store.I;
     final items = s.todaySession;
     final canStart = items.isNotEmpty && !s.redFlags;
+    final unfinished = s.active;
+    // Пока прерванное занятие можно продолжить, главная кнопка экрана принадлежит ему.
+    final resumable = unfinished != null && unfinished.resumable(DateTime.now());
     final weak = s.planner.weak;
     final ph = phaseOf(s.week);
     final sec = items.fold(0, (a, i) => a + i.seconds);
@@ -59,25 +63,37 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(width: 6),
       ],
-      stage: _Hero(
-        items: items,
-        title: s.doneToday ? 'Следующая тренировка' : 'Тренировка дня',
-        sub: 'Неделя ${s.week}. ${ph.name}',
-        meta: [
-          Meta(Icons.schedule, '${(sec / 60).round()} мин'),
-          Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
-          Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
+      stage: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (unfinished != null) _Unfinished(unfinished, resumable),
+          _Hero(
+            items: items,
+            title: s.doneToday ? 'Следующая тренировка' : 'Тренировка дня',
+            sub: 'Неделя ${s.week}. ${ph.name}',
+            meta: [
+              Meta(Icons.schedule, '${(sec / 60).round()} мин'),
+              Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
+              Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
+            ],
+            button: s.doneToday
+                ? OutlinedButton(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    child: const Text('Сделать ещё одну'),
+                  )
+                : resumable
+                ? OutlinedButton.icon(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Начать тренировку'),
+                  )
+                : FilledButton.icon(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Начать тренировку'),
+                  ),
+          ),
         ],
-        button: s.doneToday
-            ? OutlinedButton(
-                onPressed: canStart ? () => _start(context, items) : null,
-                child: const Text('Сделать ещё одну'),
-              )
-            : FilledButton.icon(
-                onPressed: canStart ? () => _start(context, items) : null,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Начать тренировку'),
-              ),
       ),
       children: [
         if (s.saveFailed)
@@ -98,12 +114,14 @@ class TodayScreen extends StatelessWidget {
             context,
             'Проверьте мышцы',
             'После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.',
+            primary: !resumable,
           )
         else if (s.retestDue)
           _call(
             context,
             'Пора проверить прогресс',
             'С прошлой проверки прошло четыре недели. План перестроится по новым результатам.',
+            primary: !resumable,
           ),
         if (s.lastScreening == null) _WeekStrip(s),
         const RoutinesSection(),
@@ -179,7 +197,7 @@ class TodayScreen extends StatelessWidget {
     );
   }
 
-  Widget _call(BuildContext context, String title, String text) => AppCard(
+  Widget _call(BuildContext context, String title, String text, {required bool primary}) => AppCard(
     color: context.cs.primaryContainer,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,7 +206,7 @@ class TodayScreen extends StatelessWidget {
         const SizedBox(height: 6),
         Text(text, style: context.tt.bodyMedium),
         const SizedBox(height: 14),
-        const CheckButtons(),
+        CheckButtons(primary: primary),
       ],
     ),
   );
@@ -202,10 +220,7 @@ class TodayScreen extends StatelessWidget {
 
   static void _start(BuildContext c, List<PlanItem> items) {
     if (items.isEmpty) return;
-    startGuarded(
-      c,
-      () => go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program')),
-    );
+    startGuarded(c, () => go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program')));
   }
 }
 
@@ -240,6 +255,77 @@ class _News extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Прерванная тренировка: продолжить, записать сделанное или убрать.
+class _Unfinished extends StatelessWidget {
+  final ActiveWorkout a;
+  final bool resumable;
+  const _Unfinished(this.a, this.resumable);
+
+  @override
+  Widget build(BuildContext context) {
+    final record = a.done.isNotEmpty;
+    final label = Text(record ? 'Записать сделанное' : 'Убрать');
+    void second() => record ? _record(context) : _drop(context);
+    return Narrow(
+      max: 820,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: AppCard(
+          color: context.cs.surfaceContainerHigh,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(header: true, child: Text('Незаконченная тренировка', style: context.tt.titleLarge)),
+              const SizedBox(height: 8),
+              Text(Store.I.routineOf(a)?.name ?? a.title, style: context.tt.titleMedium),
+              Text('Сделано ${a.done.length} из ${a.items.length}', style: context.tt.bodyMedium),
+              const SizedBox(height: 16),
+              if (resumable) ...[
+                FilledButton.icon(
+                  onPressed: () => _resume(context),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Продолжить'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: second,
+                  child: label,
+                ),
+              ] else
+                OutlinedButton(onPressed: second, child: label),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _resume(BuildContext c) {
+    // Экран мог простоять открытым дольше срока продолжения: тогда только перерисовываем.
+    if (!a.resumable(DateTime.now())) {
+      Store.I.changed();
+      return;
+    }
+    startGuarded(c, () => go(c, Player.resume(a)));
+  }
+
+  void _record(BuildContext c) {
+    final notes = Store.I.finishActive();
+    toast(c, ['Тренировка записана', ...notes].join('\n'));
+  }
+
+  void _drop(BuildContext c) {
+    Store.I.dropActive(a.started);
+    undo(c, 'Убрано', () {
+      if (Store.I.active != null) return;
+      Store.I
+        ..keepActive(a)
+        ..changed();
+    });
+  }
 }
 
 /// Сцена дня: упражнения тренировки листаются пальцем.
@@ -470,7 +556,9 @@ class _QuickTile extends StatelessWidget {
 
 /// Две проверки на выбор: короткая и полная.
 class CheckButtons extends StatelessWidget {
-  const CheckButtons({super.key});
+  /// Короткая проверка выделяется как главное действие, если на экране нет другого.
+  final bool primary;
+  const CheckButtons({super.key, this.primary = true});
   @override
   Widget build(BuildContext context) {
     final q = quickQueue();
@@ -487,10 +575,8 @@ class CheckButtons extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: FilledButton(
-            onPressed: blocked
-                ? null
-                : () => startGuarded(context, () => go(context, const TestRun(expressQueue))),
+          child: (primary ? FilledButton.new : OutlinedButton.new)(
+            onPressed: blocked ? null : () => startGuarded(context, () => go(context, const TestRun(expressQueue))),
             child: label('Короткая', minutesOf(expressQueue)),
           ),
         ),
@@ -588,10 +674,7 @@ class _QuickScreenState extends State<QuickScreen> {
           'В напоминаниях сейчас ${Store.I.breaks.every} мин.';
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Store.I,
-    builder: (context, _) => _body(context),
-  );
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Store.I, builder: (context, _) => _body(context));
 
   Widget _body(BuildContext context) {
     final items = Store.I.planner.quick(widget.ctx, _m, _seed);
@@ -617,10 +700,8 @@ class _QuickScreenState extends State<QuickScreen> {
           ? null
           : BottomPanel(
               child: FilledButton.icon(
-                onPressed: () => startGuarded(
-                  context,
-                  () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
-                ),
+                onPressed: () =>
+                    startGuarded(context, () => go(context, Player(items: items, title: widget.name, kind: 'quick'))),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Начать'),
               ),
@@ -653,8 +734,7 @@ class _QuickScreenState extends State<QuickScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
-              if (items.isEmpty)
-                const _EmptyPlan('По вашим ограничениям ничего не нашлось.'),
+              if (items.isEmpty) const _EmptyPlan('По вашим ограничениям ничего не нашлось.'),
               for (final i in items) PlanRow(i),
             ],
           ),

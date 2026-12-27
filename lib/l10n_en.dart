@@ -773,6 +773,11 @@ const en = <String, String>{
   'Результат удалён': 'Result deleted',
   'Пропустить упражнение?': 'Skip this exercise?',
   'Упражнение не попадёт в запись. Уже выполненные упражнения останутся.': 'This exercise will not be recorded. Exercises you already completed will stay.',
+  'Незаконченная тренировка': 'Unfinished workout',
+  'Сделано {0} из {1}': 'Done {0} of {1}',
+  'Записать сделанное': 'Save what I did',
+  'Убрать': 'Discard',
+  'Убрано': 'Discarded',
 };
 
 const enPlural = <String, (String, String)>{
