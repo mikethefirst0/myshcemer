@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -88,9 +89,23 @@ class HostActivity : FlutterActivity() {
                     }
                     else -> result.success(false)
                 }
+                "notify" -> result.success(
+                    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+                )
+                "notifyOpen" -> result.success(openNotify())
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun openNotify(): Boolean = try {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
+        true
+    } catch (e: Exception) {
+        false
     }
 
     private fun setLang(tag: String) = try {

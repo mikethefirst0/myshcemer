@@ -817,6 +817,9 @@ const en = <String, String>{
   'хуже на {0}': 'worse by {0}',
   'без изменений': 'no change',
   'В прошлый раз была боль, сейчас без боли': 'It hurt last time, it does not now',
+  'Разрешение на уведомления отключено. Напоминания не придут, пока вы его не включите.': 'Notification permission is off. Reminders will not arrive until you turn it on.',
+  'Открыть настройки уведомлений': 'Open notification settings',
+  'Открыть настройки уведомлений не удалось': 'Could not open notification settings',
 };
 
 const enPlural = <String, (String, String)>{

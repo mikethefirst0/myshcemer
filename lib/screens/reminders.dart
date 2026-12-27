@@ -7,10 +7,38 @@ import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'routines.dart';
 
+/// Opens system notification settings and explains when the system refused.
+Future<void> openNotifySettings(BuildContext c) async {
+  if (!await Host.openNotify() && c.mounted) toast(c, 'Открыть настройки уведомлений не удалось');
+}
+
+/// Warning shown on Today and Reminders when notification permission is off but reminders are set.
+class NotifyBlockedBanner extends StatelessWidget {
+  const NotifyBlockedBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) => Warn(
+    const ['Разрешение на уведомления отключено. Напоминания не придут, пока вы его не включите.'],
+    action: Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        onPressed: () => openNotifySettings(context),
+        icon: const Icon(Icons.open_in_new_rounded, size: 19),
+        label: const Text('Открыть настройки уведомлений'),
+      ),
+    ),
+  );
+}
+
 /// Перерывы от сидения, повторная проверка и сводка напоминаний своих комплексов.
-class RemindersScreen extends StatelessWidget {
+class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
 
+  @override
+  State<RemindersScreen> createState() => _RemindersState();
+}
+
+class _RemindersState extends State<RemindersScreen> with WidgetsBindingObserver {
   static const _sources = [
     (
       'Перерывы и дискомфорт у офисных работников',
@@ -29,8 +57,29 @@ class RemindersScreen extends StatelessWidget {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Store.I.recheckNotify();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) Store.I.recheckNotify();
+  }
+
   Future<bool> _allowed(BuildContext context) async {
     final ok = await Host.askNotify();
+    Store.I.notifyResult(ok);
     if (!ok && context.mounted) toast(context, 'Уведомления запрещены. Разрешите их в настройках телефона.');
     return ok;
   }
@@ -66,6 +115,7 @@ class RemindersScreen extends StatelessWidget {
         return PageBody(
           max: 620,
           children: [
+            if (Host.android && s.notifyBlocked && s.hasReminders) const NotifyBlockedBanner(),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(

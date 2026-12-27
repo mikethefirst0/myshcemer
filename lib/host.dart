@@ -83,6 +83,13 @@ class Host {
     }
   }
 
+  /// Whether system notifications are allowed. Unknown or unsupported replies are treated as allowed
+  /// so the app never shows a false warning.
+  static Future<bool> notifyAllowed() async => await _call<bool>('notify') ?? true;
+
+  /// Opens the system notification settings for this app. Returns false when the system refused.
+  static Future<bool> openNotify() async => await _call<bool>('notifyOpen') ?? false;
+
   /// Открытие комплекса из уведомления: и при запуске, и в уже работающем приложении.
   static Future<void> onOpen(void Function(String id) f) async {
     if (!android) return;

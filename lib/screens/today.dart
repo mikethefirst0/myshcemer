@@ -114,6 +114,7 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           ),
+        if (Host.android && s.notifyBlocked && s.hasReminders) const NotifyBlockedBanner(),
         if (s.redFlags) const SafetyBanner(),
         if (s.seen != appVersion) const _News(),
         // Карточку новинок и напоминание о копии не показываем одной стопкой.

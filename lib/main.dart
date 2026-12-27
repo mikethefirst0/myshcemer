@@ -142,6 +142,7 @@ Future<void> _boot() async {
   _wire();
   // Разрешение могли отозвать в настройках Health Connect, пока приложение закрыто.
   await Store.I.recheckHealth();
+  await Store.I.recheckNotify();
 }
 
 /// Подключает синхронизацию плана, напоминаний, виджета и языка. Повтор после сбоя не дублирует подписки.
@@ -157,6 +158,7 @@ void _wire() {
   _life = AppLifecycleListener(
     onResume: () {
       Store.I.recheckHealth();
+      Store.I.recheckNotify();
       Store.I.syncLang();
       _sync();
     },

@@ -276,6 +276,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
     final t = await pickClock(context, r.time ?? 19 * 60, 'Когда напомнить');
     if (t == null || !mounted) return;
     final ok = await Host.askNotify();
+    Store.I.notifyResult(ok);
     if (!mounted) return;
     if (!ok) return toast(context, 'Уведомления запрещены. Разрешите их в настройках телефона.');
     tick();

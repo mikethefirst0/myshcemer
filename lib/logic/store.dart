@@ -93,6 +93,9 @@ class Store extends ChangeNotifier {
   /// Последняя запись или удаление в Health Connect не удались. Живёт до успешного ответа, выключения или перезапуска.
   bool healthFailed = false;
 
+  /// Notification permission is off while reminders are configured. Transient: not saved to disk.
+  bool notifyBlocked = false;
+
   /// Язык: sys, ru, en.
   String langPref = 'sys';
 
@@ -337,6 +340,23 @@ class Store extends ChangeNotifier {
     health = false;
     healthFailed = false;
     changed();
+  }
+
+  /// Whether at least one reminder is currently scheduled.
+  bool get hasReminders => reminders.isNotEmpty;
+
+  /// Records a notification permission answer. Transient: not saved to disk.
+  void notifyResult(bool ok) {
+    final blocked = !ok;
+    if (notifyBlocked == blocked) return;
+    notifyBlocked = blocked;
+    notifyListeners();
+  }
+
+  /// Checks the system notification permission on startup and when returning to the app.
+  Future<void> recheckNotify() async {
+    if (!Host.android) return;
+    notifyResult(await Host.notifyAllowed());
   }
 
   /// App name chosen by the person. The launcher label is updated first; on failure the previous
