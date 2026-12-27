@@ -754,6 +754,14 @@ const en = <String, String>{
   'Здоровье': 'Health',
   'Ограничение по здоровью': 'Health restriction',
   'Не проходить тесты и тренировки, пока не разрешит врач': 'Do not take tests or work out until a doctor allows it',
+  'Прервать тест?': 'Stop the test?',
+  'Текущий результат не сохранится. Уже сохранённые тесты останутся.': 'The current result will not be saved. Tests you already saved will stay.',
+  'Прервать': 'Stop',
+  'Выйти без добавления?': 'Leave without adding?',
+  'Выбранные упражнения не будут добавлены.': 'Selected exercises will not be added.',
+  'Выйти': 'Leave',
+  'Выйти без сохранения?': 'Leave without saving?',
+  'Изменения не сохранятся.': 'Changes will not be saved.',
 };
 
 const enPlural = <String, (String, String)>{

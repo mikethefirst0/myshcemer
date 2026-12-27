@@ -478,6 +478,13 @@ class _PalPainter extends CustomPainter {
   bool shouldRepaint(_PalPainter o) => o.p.id != p.id || o.p.bg != p.bg || o.r != r;
 }
 
+String _profileKey(Profile p) {
+  final j = p.toJson();
+  j['equipment'] = [...p.equipment]..sort();
+  j['cautions'] = [...p.cautions]..sort();
+  return jsonEncode(j);
+}
+
 class _Edit extends StatefulWidget {
   final bool gear;
   const _Edit(this.gear);
@@ -487,25 +494,60 @@ class _Edit extends StatefulWidget {
 
 class _EditState extends State<_Edit> {
   final p = Profile.fromJson(Store.I.profile.toJson());
+  late final String _initial;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.gear ? 'Инвентарь и ограничения' : 'Профиль')),
-    body: PageBody(
-      max: 620,
-      children: [
-        widget.gear
-            ? GearFields(p, onChanged: () => setState(() {}))
-            : ProfileFields(p, onChanged: () => setState(() {})),
-        FilledButton(
-          onPressed: () {
-            Store.I
-              ..profile = p
-              ..changed();
-            Navigator.pop(context);
-          },
-          child: const Text('Сохранить'),
-        ),
-      ],
-    ),
-  );
+  void initState() {
+    super.initState();
+    _initial = _profileKey(p);
+  }
+
+  bool get _dirty => _profileKey(p) != _initial;
+
+  Future<void> _exit() async {
+    final nav = Navigator.of(context);
+    if (!_dirty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Выйти без сохранения?',
+      'Изменения не сохранятся.',
+      'Выйти',
+      danger: true,
+    );
+    if (ok && mounted) nav.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Scaffold(
+      appBar: AppBar(title: Text(widget.gear ? 'Инвентарь и ограничения' : 'Профиль')),
+      body: PageBody(
+        max: 620,
+        children: [
+          widget.gear
+              ? GearFields(p, onChanged: () => setState(() {}))
+              : ProfileFields(p, onChanged: () => setState(() {})),
+          FilledButton(
+            onPressed: () {
+              Store.I
+                ..profile = p
+                ..changed();
+              Navigator.pop(context);
+            },
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exit();
+      },
+      child: page,
+    );
+  }
 }

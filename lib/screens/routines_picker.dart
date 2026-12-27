@@ -56,10 +56,26 @@ class _PickerScreenState extends State<PickerScreen> {
     });
   }
 
+  Future<void> _exit() async {
+    final nav = Navigator.of(context);
+    if (_sel.isEmpty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Выйти без добавления?',
+      'Выбранные упражнения не будут добавлены.',
+      'Выйти',
+      danger: true,
+    );
+    if (ok && mounted) nav.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = _list, x = widget.instead;
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(title: Text(x == null ? 'Упражнения' : 'Чем заменить')),
       bottomNavigationBar: x != null
           ? null
@@ -151,6 +167,13 @@ class _PickerScreenState extends State<PickerScreen> {
           ),
         ],
       ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exit();
+      },
+      child: page,
     );
   }
 

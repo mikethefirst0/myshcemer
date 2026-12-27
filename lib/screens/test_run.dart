@@ -53,6 +53,24 @@ class _TestRunState extends State<TestRun> {
     _next();
   }
 
+  bool get _dirty => _l != null || _r != null || _pain || _busy.isNotEmpty;
+
+  Future<void> _askExit() async {
+    final nav = Navigator.of(context);
+    if (!_dirty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Прервать тест?',
+      'Текущий результат не сохранится. Уже сохранённые тесты останутся.',
+      'Прервать',
+      danger: true,
+    );
+    if (ok && mounted) nav.pop();
+  }
+
   Widget _measure(String? side, double? v, ValueChanged<double?> f) => _Measure(
     key: ValueKey('$_i$side'),
     t: t,
@@ -68,7 +86,7 @@ class _TestRunState extends State<TestRun> {
     final two = t.sides == 2;
     final ready = _pain || (_l != null && (!two || _r != null));
     final last = _i == widget.queue.length - 1;
-    return StagePage(
+    final page = StagePage(
       listKey: ValueKey(_i),
       title: widget.queue.length == 1 ? 'Тест' : 'Тест ${_i + 1} из ${widget.queue.length}',
       actions: [
@@ -138,6 +156,13 @@ class _TestRunState extends State<TestRun> {
           ),
         RefLink(t.src),
       ],
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askExit();
+      },
+      child: page,
     );
   }
 }
