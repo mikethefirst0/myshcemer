@@ -125,6 +125,25 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('360dp, шрифт 2.0: загрузка и ошибка без переполнения', (t) async {
+    await setupStore();
+    size(t, 360, 740, 2);
+    final done = Completer<void>();
+    await t.pumpWidget(Bootstrap(boot: () => done.future));
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Загрузка…'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    done.completeError(StateError('offline'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Не удалось загрузить данные приложения.'), findsOneWidget);
+    expect(find.text('Повторить'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+  });
+
   testWidgets('360dp, шрифт 1.4, en: экран ошибки без русских строк', (t) async {
     await setupStore();
     size(t, 360, 740, 1.4);

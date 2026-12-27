@@ -88,12 +88,12 @@ class _BootstrapState extends State<Bootstrap> {
   }
 
   Widget _startError(BuildContext context) => AppCard(
-    padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+    padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.error_outline_rounded, size: 44, color: context.cs.primary),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Text('Не удалось загрузить данные приложения.', textAlign: TextAlign.center, style: context.tt.titleLarge),
         const SizedBox(height: 8),
         Text(
@@ -101,7 +101,7 @@ class _BootstrapState extends State<Bootstrap> {
           textAlign: TextAlign.center,
           style: context.tt.bodyMedium,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: _start,
           style: FilledButton.styleFrom(minimumSize: const Size(180, 52)),
@@ -125,7 +125,7 @@ class _Loading extends StatelessWidget {
         height: 44,
         child: CircularProgressIndicator(strokeWidth: 4, semanticsLabel: tr('Загрузка…')),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       ExcludeSemantics(child: Text('Загрузка…', style: context.tt.bodyLarge)),
     ],
   );
