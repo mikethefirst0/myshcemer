@@ -1,0 +1,201 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:opora/data/content.dart';
+import 'package:opora/l10n.dart';
+import 'package:opora/logic/models.dart';
+import 'package:opora/logic/store.dart';
+import 'package:opora/main.dart';
+import 'package:opora/palette.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 6; i++) {
+    await t.pump(const Duration(milliseconds: 120));
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    Content.I = Content.parse(File('assets/data/content.json').readAsStringSync());
+    final f = FontLoader('Golos');
+    for (final x in Directory('assets/fonts').listSync().whereType<File>().where((f) => f.path.endsWith('.ttf'))) {
+      f.addFont(Future.value(ByteData.view(x.readAsBytesSync().buffer)));
+    }
+    await f.load();
+    Stage.apply(palettes.first);
+  });
+
+  void size(WidgetTester t, double w, double h, [double text = 1]) {
+    t.view.physicalSize = Size(w, h);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+  }
+
+  Future<void> boot(WidgetTester t, {bool onboarded = true}) async {
+    size(t, 360, 740);
+    Store.I = Store(Content.I);
+    await Store.I.load();
+    Store.I.onboarded = onboarded;
+    await t.pumpWidget(const OporaApp());
+    await settle(t);
+  }
+
+  int tab(WidgetTester t) => t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+
+  Future<void> selectTab(WidgetTester t, String name) async {
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(name)));
+    await settle(t);
+  }
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    setLang('ru');
+  });
+
+  testWidgets('системная кнопка «Назад» с вкладки возвращает на «Сегодня»', (t) async {
+    await boot(t);
+    await selectTab(t, 'Каталог');
+    expect(tab(t), 2);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(tab(t), 0);
+  });
+
+  testWidgets('системная кнопка «Назад» в знакомстве возвращает на шаг назад', (t) async {
+    await boot(t, onboarded: false);
+    expect(find.text('Найдите и укрепите слабые мышцы'), findsOneWidget);
+    final scroll = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable));
+    await t.scrollUntilVisible(find.text('Нет, ничего'), 200, scrollable: scroll);
+    await t.drag(scroll, const Offset(0, -240));
+    await settle(t);
+    await t.tap(find.text('Нет, ничего'));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Дальше'), 200, scrollable: scroll);
+    await t.drag(scroll, const Offset(0, -240));
+    await settle(t);
+    await t.tap(find.text('Дальше'));
+    await settle(t);
+    expect(find.text('О вас'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Найдите и укрепите слабые мышцы'), findsOneWidget);
+  });
+
+  testWidgets('знакомство с красными флагами ведёт только в «Знания»', (t) async {
+    await boot(t, onboarded: false);
+    final scroll = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable));
+    await t.scrollUntilVisible(find.text('Да, что-то есть'), 200, scrollable: scroll);
+    await t.drag(scroll, const Offset(0, -240));
+    await settle(t);
+    await t.tap(find.text('Да, что-то есть'));
+    await settle(t);
+    await t.scrollUntilVisible(find.widgetWithText(FilledButton, 'Открыть «Знания»'), 200, scrollable: scroll);
+    await t.drag(scroll, const Offset(0, -240));
+    await settle(t);
+    expect(find.widgetWithText(FilledButton, 'Открыть «Знания»'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Дальше'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Открыть «Знания»'));
+    await settle(t);
+    expect(Store.I.onboarded, isTrue);
+    expect(tab(t), 4);
+    expect(find.text('Решить проблему'), findsOneWidget);
+  });
+
+  testWidgets('каталог: пустая выдача сбрасывается одной кнопкой', (t) async {
+    await boot(t);
+    await selectTab(t, 'Каталог');
+    final field = find.byType(TextField);
+    await t.enterText(field, 'щщщщ');
+    await settle(t);
+    expect(find.text('Ничего не нашлось. Уберите часть фильтров.'), findsOneWidget);
+    await t.tap(find.text('Сбросить фильтры'));
+    await settle(t);
+    expect(find.text('Найдено: ${Content.I.exercises.length}'), findsOneWidget);
+    expect(t.widget<TextField>(field).controller?.text, isEmpty);
+    expect(find.text('Ничего не нашлось. Уберите часть фильтров.'), findsNothing);
+  });
+
+  testWidgets('каталог: клавиатура поиска прячется при прокрутке', (t) async {
+    await boot(t);
+    await selectTab(t, 'Каталог');
+    await t.tap(find.byType(TextField));
+    await settle(t);
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -260));
+    await settle(t);
+    expect(t.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('каталог: клавиатура поиска прячется по кнопке поиска', (t) async {
+    await boot(t);
+    await selectTab(t, 'Каталог');
+    await t.tap(find.byType(TextField));
+    await settle(t);
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await settle(t);
+    expect(t.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('знания: поиск фильтрует статьи и сбрасывается', (t) async {
+    await boot(t);
+    await selectTab(t, 'Знания');
+    final field = find.byType(TextField);
+    await t.enterText(field, 'щщщщ');
+    await settle(t);
+    expect(find.text('Ничего не нашлось. Попробуйте другой запрос.'), findsOneWidget);
+    expect(find.text('Литература'), findsNothing);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Очистить'));
+    await settle(t);
+    expect(t.widget<TextField>(field).controller?.text, isEmpty);
+    expect(find.text('Поясница ноет или быстро устаёт'), findsOneWidget);
+
+    await t.enterText(field, 'Сутулость');
+    await settle(t);
+    expect(find.text('Сутулость и голова вперёд'), findsOneWidget);
+    expect(find.text('Поясница ноет или быстро устаёт'), findsNothing);
+    expect(find.text('Найдено: 1'), findsOneWidget);
+  });
+
+  testWidgets('повторный тап вкладки возвращает её наверх', (t) async {
+    await boot(t);
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    for (final name in ['Сегодня', 'Тест', 'Каталог', 'Прогресс', 'Знания']) {
+      await selectTab(t, name);
+      await t.drag(vertical, const Offset(0, -400));
+      await settle(t);
+      expect(t.state<ScrollableState>(vertical).position.pixels, greaterThan(0), reason: name);
+      await selectTab(t, name);
+      expect(t.state<ScrollableState>(vertical).position.pixels, 0, reason: name);
+    }
+  });
+
+  testWidgets('удаление записи тренировки можно отменить', (t) async {
+    await boot(t);
+    Store.I.addWorkout(Workout(DateTime.now(), 'Пробная тренировка', 'quick', 600, 40, const []));
+    await settle(t);
+    await selectTab(t, 'Прогресс');
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    await t.scrollUntilVisible(find.text('Пробная тренировка'), 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, -300));
+    await settle(t);
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Удалить'));
+    await settle(t);
+    expect(Store.I.workouts, isEmpty);
+    expect(find.text('Запись удалена'), findsOneWidget);
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+    expect(Store.I.workouts.length, 1);
+  });
+}
