@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1106,6 +1108,130 @@ void main() {
     await t.tap(find.text('Undo'));
     await settle(t);
     expect(r.days, {2});
+    expect(t.takeException(), isNull);
+  });
+
+  void tapSemantics(WidgetTester t, String label) {
+    final node = t.getSemantics(find.bySemanticsLabel(label));
+    t.binding.renderViews.first.owner!.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+  }
+
+  testWidgets('карта тела: зоны доступны экранному диктору и открывают мышцы', (t) async {
+    await boot(t);
+    await selectTab(t, 'Тест');
+    final handle = t.ensureSemantics();
+
+    expect(find.bySemanticsLabel('Карта мышц, Спереди'), findsOneWidget);
+    expect(find.bySemanticsLabel('Карта мышц, Сзади'), findsOneWidget);
+    const chest = 'Зона: Большая грудная';
+    const hand = 'Зона: Межкостные и мышцы большого пальца';
+    expect(find.bySemanticsLabel(chest), findsOneWidget);
+    expect(find.bySemanticsLabel(hand), findsOneWidget);
+
+    for (final label in [chest, hand]) {
+      final node = t.getSemantics(find.bySemanticsLabel(label));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
+      final r = t.getRect(find.bySemanticsLabel(label));
+      expect(r.width, greaterThanOrEqualTo(48), reason: label);
+      expect(r.height, greaterThanOrEqualTo(48), reason: label);
+    }
+
+    tapSemantics(t, chest);
+    await settle(t);
+    expect(find.byType(MuscleScreen), findsOneWidget);
+    expect(find.text('Большая грудная'), findsOneWidget);
+
+    // Статическая карта на экране мышцы остаётся одной подписью без кнопок-зон.
+    expect(find.bySemanticsLabel(RegExp(r'^Зона: ')), findsNothing);
+    expect(find.bySemanticsLabel('Карта мышц, Спереди'), findsOneWidget);
+    handle.dispose();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('карта тела: зона из нескольких мышц открывает лист мышц', (t) async {
+    await boot(t);
+    await selectTab(t, 'Тест');
+    final handle = t.ensureSemantics();
+
+    const zone = 'Зона: Бицепс плеча, Плечевая и плечелучевая';
+    expect(find.bySemanticsLabel(zone), findsOneWidget);
+    tapSemantics(t, zone);
+    await settle(t);
+    expect(find.text('Мышцы этой зоны'), findsOneWidget);
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    final row = find.descendant(of: sheet, matching: find.text('Плечевая и плечелучевая'));
+    expect(row, findsOneWidget);
+    await t.tap(row);
+    await settle(t);
+    expect(find.byType(MuscleScreen), findsOneWidget);
+    expect(find.text('Плечевая и плечелучевая'), findsOneWidget);
+    handle.dispose();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('карта тела: промах рядом с маленькой зоной попадает в её 48dp-цель', (t) async {
+    await boot(t);
+    await selectTab(t, 'Тест');
+    final handle = t.ensureSemantics();
+
+    const hand = 'Зона: Межкостные и мышцы большого пальца';
+    final r = t.getRect(find.bySemanticsLabel(hand));
+    // Точка у края 48dp-цели, за пределами маленького контура кисти.
+    await t.tapAt(Offset(r.left + 4, r.bottom - 2));
+    await settle(t);
+    expect(find.byType(MuscleScreen), findsOneWidget);
+    expect(find.text('Межкостные и мышцы большого пальца'), findsOneWidget);
+    handle.dispose();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('карта тела: при шрифте 2x зоны не меньше 48dp и без переполнений', (t) async {
+    await boot(t, text: 2);
+    await selectTab(t, 'Тест');
+    final handle = t.ensureSemantics();
+
+    for (final label in const [
+      'Зона: Большая грудная',
+      'Зона: Бицепс плеча, Плечевая и плечелучевая',
+      'Зона: Икроножная, Камбаловидная, Задняя большеберцовая',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+      final r = t.getRect(find.bySemanticsLabel(label));
+      expect(r.width, greaterThanOrEqualTo(48), reason: label);
+      expect(r.height, greaterThanOrEqualTo(48), reason: label);
+    }
+    handle.dispose();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('карта тела: зоны переведены на английский', (t) async {
+    final ru = Content.I;
+    addTearDown(() => Content.I = ru);
+    final src = File('assets/data/content.json').readAsStringSync();
+    final j = jsonDecode(src) as Map<String, dynamic>;
+    Content.overlay(j, jsonDecode(File('assets/data/content_en.json').readAsStringSync()));
+    final eng = Content.parse(jsonEncode(j));
+    setLang('en');
+    Content.I = eng;
+    untranslated.clear();
+    await boot(t, store: Store(eng));
+    await selectTab(t, 'Test');
+    final handle = t.ensureSemantics();
+
+    expect(find.bySemanticsLabel('Muscle map, Front'), findsOneWidget);
+    const chest = 'Area: Pectoralis major';
+    const hand = 'Area: Interossei and thumb muscles';
+    expect(find.bySemanticsLabel(chest), findsOneWidget);
+    expect(find.bySemanticsLabel(hand), findsOneWidget);
+    expect(untranslated, isNot(contains('Зона: Pectoralis major')));
+
+    tapSemantics(t, chest);
+    await settle(t);
+    expect(find.byType(MuscleScreen), findsOneWidget);
+    expect(find.text('Muscle'), findsOneWidget);
+    expect(find.text('Pectoralis major'), findsOneWidget);
+    handle.dispose();
     expect(t.takeException(), isNull);
   });
 }

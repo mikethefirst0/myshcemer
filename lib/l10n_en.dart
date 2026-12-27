@@ -809,6 +809,7 @@ const en = <String, String>{
   'Меняем название…': 'Changing the name…',
   'Не удалось сменить название. Подпись под иконкой осталась прежней.': 'Could not change the name. The label under the icon stays the same.',
   'Отметить боль': 'Log pain',
+  'Зона: {0}': 'Area: {0}',
 };
 
 const enPlural = <String, (String, String)>{
