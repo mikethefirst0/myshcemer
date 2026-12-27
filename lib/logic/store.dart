@@ -18,12 +18,21 @@ import 'scoring.dart';
 
 export '../l10n.dart' show plural, ruDate, tr;
 
+/// Pending state of a language switch.
+const langLoadingText = 'Загружаем язык…';
+
+/// Failure of loading the content for the chosen language.
+const langLoadErrorText = 'Не удалось загрузить язык. Проверьте подключение к интернету.';
+
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
   static const _unreadableKey = 'opora_v1_unreadable';
   static late Store I;
   Content c;
-  Store(this.c);
+
+  /// Loads the content for a language; replaceable in tests.
+  final Future<void> Function(String lang)? contentLoader;
+  Store(this.c, {this.contentLoader});
 
   /// Сообщает о записанной или удалённой тренировке: так она попадает в Health Connect.
   static void Function(Workout w, bool added)? onWorkout;
@@ -80,6 +89,12 @@ class Store extends ChangeNotifier {
 
   /// Выбор языка уже передан в системные настройки языка приложения (Android 13 и новее).
   bool langSync = false;
+
+  /// Language content is being loaded right now. Transient: not saved to disk.
+  bool langBusy = false;
+
+  /// Language preference whose content failed to load; shown with a retry action. Transient.
+  String? langFailed;
 
   /// Версия, о новинках которой человек уже прочитал. У новой установки это текущая версия.
   String seen = appVersion;
@@ -309,38 +324,113 @@ class Store extends ChangeNotifier {
     changed();
   }
 
-  /// Выбор языка человеком. С Android 13 он же уходит в настройки системы, и главный язык хранится там.
-  Future<void> pickLang(String pref) async {
-    langSync = await Host.setLang(langTag(pref));
-    await useLang(pref);
-    changed();
+  /// Language chosen by the person. On Android 13+ it also goes to the system and is stored there.
+  /// Returns false when the switch failed or another switch is already pending; the previous
+  /// language stays active and [langFailed] points at the preference that failed.
+  Future<bool> pickLang(String pref) async {
+    if (langBusy) return false;
+    final wasPref = langPref, wasSync = langSync;
+    langBusy = true;
+    langFailed = null;
+    notifyListeners();
+    try {
+      langSync = await Host.setLang(langTag(pref));
+      await useLang(pref);
+      return true;
+    } catch (_) {
+      langPref = wasPref;
+      langFailed = pref;
+      if (langSync != wasSync) {
+        langSync = wasSync;
+        try {
+          await Host.setLang(langTag(wasPref));
+        } catch (_) {
+          // The system preference stays as the platform left it; the app still keeps wasPref.
+        }
+      }
+      return false;
+    } finally {
+      langBusy = false;
+      notifyListeners();
+    }
   }
 
-  /// Сверяет язык с системой: при запуске, при возврате в приложение и при смене языка телефона.
-  Future<void> syncLang() async {
+  /// Loads the content for a language already stored in the data (import, undo import, system language).
+  Future<bool> applyLang() => _applyLang(notifyBusy: true);
+
+  Future<bool> _applyLang({required bool notifyBusy}) async {
+    if (langBusy) return false;
+    if (resolveLang(langPref) == lang) {
+      langFailed = null;
+      return true;
+    }
+    langBusy = true;
+    langFailed = null;
+    if (notifyBusy) notifyListeners();
+    try {
+      await useLang();
+      return true;
+    } catch (_) {
+      langFailed = langPref;
+      notifyListeners();
+      return false;
+    } finally {
+      langBusy = false;
+      if (notifyBusy) notifyListeners();
+    }
+  }
+
+  /// Reconciles the language with the system: on startup, on resume and when the device language changes.
+  /// Returns false when the content for the resolved language could not be loaded.
+  Future<bool> syncLang() async {
+    if (langBusy) return true;
     final tag = await Host.lang();
-    // До Android 13 системной настройки нет: язык хранит само приложение.
-    if (tag == null) return useLang();
+    // Before Android 13 there is no system preference: the app stores the language itself.
+    if (tag == null) return _applyLang(notifyBusy: false);
     final first = !langSync;
-    langSync = true;
-    // Первый запуск после обновления или восстановления копии: прежний выбор уходит в систему один раз.
+    // First launch after an update or restoring a backup: the saved choice goes to the system once.
     final push = first && tag.isEmpty && langPref != 'sys';
     if (push) await Host.setLang(langTag(langPref));
-    await useLang(push ? langPref : prefOfTag(tag));
-    if (first) changed();
+    final pref = push ? langPref : prefOfTag(tag);
+    if (pref == langPref && resolveLang(pref) == lang) {
+      if (first) {
+        langSync = true;
+        changed();
+      }
+      return true;
+    }
+    final wasPref = langPref, wasSync = langSync;
+    langBusy = true;
+    langFailed = null;
+    try {
+      if (first) langSync = true;
+      await useLang(pref);
+      return true;
+    } catch (_) {
+      langPref = wasPref;
+      langSync = wasSync;
+      langFailed = pref;
+      notifyListeners();
+      return false;
+    } finally {
+      langBusy = false;
+    }
   }
 
-  /// Включает язык из настроек и перечитывает содержимое на нём.
+  /// Applies the language from the settings and reloads the content in it.
+  /// The preference is committed only after the content loads, so a failure leaves the current
+  /// language fully in place.
   Future<void> useLang([String? pref]) async {
-    final was = langPref;
-    if (pref != null) langPref = pref;
-    final l = resolveLang(langPref), was0 = lang;
+    final target = pref ?? langPref;
+    final l = resolveLang(target), was0 = lang;
     if (l != lang) {
+      await (contentLoader ?? Content.load)(l);
       setLang(l);
-      await Content.load(l);
       c = Content.I;
     }
-    if (langPref != was || l != was0) changed();
+    final prefChanged = target != langPref;
+    langPref = target;
+    if (prefChanged || l != was0) changed();
   }
 
   void changed() {

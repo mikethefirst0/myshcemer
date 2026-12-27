@@ -46,62 +46,91 @@ class _OnboardingState extends State<Onboarding> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  /// Switches the interface language; on failure keeps the current one and offers a retry.
+  Future<void> _toggleLang() async {
+    final ok = await Store.I.pickLang(lang == 'ru' ? 'en' : 'ru');
+    if (ok || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(langLoadErrorText),
+          duration: const Duration(seconds: 6),
+          persist: false,
+          action: SnackBarAction(label: tr('Повторить'), onPressed: () => _toggleLang()),
+        ),
+      );
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _step == 0,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _step > 0) setState(() => _step--);
-    },
-    child: StagePage(
-      listKey: ValueKey(_step),
-      title: nameOf(Store.I.name),
-      leading: _step == 0
-          ? null
-          : IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: tr('Назад'),
-              onPressed: () => setState(() => _step--),
-            ),
-      actions: _step > 0
-          ? null
-          : [
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Stage.cream),
-                onPressed: () => Store.I.pickLang(lang == 'ru' ? 'en' : 'ru'),
-                icon: const Icon(Icons.language, size: 19),
-                label: Text(lang == 'ru' ? 'English' : 'Русский'),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.I,
+    builder: (context, _) => PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step > 0) setState(() => _step--);
+      },
+      child: StagePage(
+        listKey: ValueKey(_step),
+        title: nameOf(Store.I.name),
+        leading: _step == 0
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: tr('Назад'),
+                onPressed: () => setState(() => _step--),
               ),
-              const SizedBox(width: 8),
-            ],
-      bottom: Segments(3, _step),
-      stage: _step == 0
-          ? AnimView(
-              'f:bird_dog',
-              label: 'Упражнение на четвереньках',
-              height: context.wide ? 320 : 250,
-              controls: false,
+        actions: _step > 0
+            ? null
+            : [
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Stage.cream),
+                  onPressed: Store.I.langBusy ? null : _toggleLang,
+                  icon: Store.I.langBusy
+                      ? SizedBox(
+                          width: 19,
+                          height: 19,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Stage.cream,
+                            semanticsLabel: tr(langLoadingText),
+                          ),
+                        )
+                      : const Icon(Icons.language, size: 19),
+                  label: Text(lang == 'ru' ? 'English' : 'Русский'),
+                ),
+                const SizedBox(width: 8),
+              ],
+        bottom: Segments(3, _step),
+        stage: _step == 0
+            ? AnimView(
+                'f:bird_dog',
+                label: 'Упражнение на четвереньках',
+                height: context.wide ? 320 : 250,
+                controls: false,
+              )
+            : const SizedBox(height: 4),
+        max: 620,
+        children: [
+          ...switch (_step) {
+            0 => _safety(),
+            1 => _me(),
+            _ => _gear(),
+          },
+          const SizedBox(height: 12),
+          if (_step == 0 && _flag == true)
+            FilledButton.icon(
+              onPressed: _readOnly,
+              icon: const Icon(Icons.menu_book_outlined),
+              label: const Text('Открыть «Знания»'),
             )
-          : const SizedBox(height: 4),
-      max: 620,
-      children: [
-        ...switch (_step) {
-          0 => _safety(),
-          1 => _me(),
-          _ => _gear(),
-        },
-        const SizedBox(height: 12),
-        if (_step == 0 && _flag == true)
-          FilledButton.icon(
-            onPressed: _readOnly,
-            icon: const Icon(Icons.menu_book_outlined),
-            label: const Text('Открыть «Знания»'),
-          )
-        else
-          FilledButton(
-            onPressed: _step == 0 && _flag == null ? null : () => _step < 2 ? setState(() => _step++) : _finish(),
-            child: Text(_step < 2 ? 'Дальше' : 'Начать'),
-          ),
-      ],
+          else
+            FilledButton(
+              onPressed: _step == 0 && _flag == null ? null : () => _step < 2 ? setState(() => _step++) : _finish(),
+              child: Text(_step < 2 ? 'Дальше' : 'Начать'),
+            ),
+        ],
+      ),
     ),
   );
 

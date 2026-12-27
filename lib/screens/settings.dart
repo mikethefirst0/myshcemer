@@ -195,10 +195,42 @@ class SettingsScreen extends StatelessWidget {
             Group(
               options: const {'sys': 'Как в системе', 'ru': 'Русский', 'en': 'English'},
               value: s.langPref,
+              enabled: !s.langBusy,
               onChanged: (v) {
                 if (v != s.langPref) s.pickLang(v);
               },
             ),
+            if (s.langBusy)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr(langLoadingText)),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text(langLoadingText, style: context.tt.bodySmall)),
+                  ],
+                ),
+              ),
+            if (!s.langBusy && s.langFailed != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Warn(
+                  const [langLoadErrorText],
+                  action: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                      onPressed: () => s.pickLang(s.langFailed!),
+                      icon: const Icon(Icons.refresh_rounded, size: 19),
+                      label: const Text('Повторить'),
+                    ),
+                  ),
+                ),
+              ),
             if (s.langSync)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -377,8 +409,8 @@ class SettingsScreen extends StatelessWidget {
     final s = Store.I;
     if (!s.undoImport()) return;
     await Host.setName(s.name);
-    await s.pickLang(s.langPref);
-    if (context.mounted) toast(context, 'Прежние данные возвращены');
+    final ok = await s.applyLang();
+    if (context.mounted) toast(context, ok ? 'Прежние данные возвращены' : langLoadErrorText);
   }
 
   Future<void> _import(BuildContext context) async {
@@ -404,8 +436,8 @@ class SettingsScreen extends StatelessWidget {
     try {
       Store.I.importJson(text);
       await Host.setName(Store.I.name);
-      await Store.I.pickLang(Store.I.langPref);
-      if (context.mounted) toast(context, 'Данные восстановлены');
+      final ok = await Store.I.applyLang();
+      if (context.mounted) toast(context, ok ? 'Данные восстановлены' : langLoadErrorText);
     } catch (_) {
       if (context.mounted) toast(context, 'Это не копия данных приложения. Ничего не изменилось.');
     }

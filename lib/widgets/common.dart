@@ -430,58 +430,67 @@ class Group<T> extends StatelessWidget {
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onChanged;
-  const Group({super.key, required this.options, required this.value, required this.onChanged});
+
+  /// Disables taps and shows a pending state without losing the current selection.
+  final bool enabled;
+  const Group({super.key, required this.options, required this.value, required this.onChanged, this.enabled = true});
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, e) in options.entries.indexed) ...[
-          if (i > 0) const SizedBox(width: 3),
-          Expanded(
-            child: Semantics(
-              selected: e.key == value,
-              button: true,
-              inMutuallyExclusiveGroup: true,
-              child: SpringBuilder(
-                value: e.key == value ? 1 : 0,
-                builder: (context, v, w) {
-                  final t = v.clamp(0.0, 1.0);
-                  final big = Radius.circular((10 + 15 * v).clamp(4, 28));
-                  final l = i == 0 ? const Radius.circular(25) : big;
-                  final r = i == options.length - 1 ? const Radius.circular(25) : big;
-                  return Material(
-                    color: Color.lerp(context.cs.surfaceContainerHigh, context.cs.primary, t),
-                    borderRadius: BorderRadius.horizontal(left: l, right: r),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        tick();
-                        onChanged(e.key);
-                      },
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 50),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            e.value,
-                            textAlign: TextAlign.center,
-                            style: context.tt.titleSmall?.copyWith(
-                              color: Color.lerp(context.cs.onSurface, context.cs.onPrimary, t),
+    child: Opacity(
+      opacity: enabled ? 1 : 0.6,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, e) in options.entries.indexed) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Expanded(
+              child: Semantics(
+                selected: e.key == value,
+                button: true,
+                enabled: enabled,
+                inMutuallyExclusiveGroup: true,
+                child: SpringBuilder(
+                  value: e.key == value ? 1 : 0,
+                  builder: (context, v, w) {
+                    final t = v.clamp(0.0, 1.0);
+                    final big = Radius.circular((10 + 15 * v).clamp(4, 28));
+                    final l = i == 0 ? const Radius.circular(25) : big;
+                    final r = i == options.length - 1 ? const Radius.circular(25) : big;
+                    return Material(
+                      color: Color.lerp(context.cs.surfaceContainerHigh, context.cs.primary, t),
+                      borderRadius: BorderRadius.horizontal(left: l, right: r),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: enabled
+                            ? () {
+                                tick();
+                                onChanged(e.key);
+                              }
+                            : null,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 50),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              e.value,
+                              textAlign: TextAlign.center,
+                              style: context.tt.titleSmall?.copyWith(
+                                color: Color.lerp(context.cs.onSurface, context.cs.onPrimary, t),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

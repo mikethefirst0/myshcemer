@@ -136,7 +136,8 @@ Future<void> _boot() async {
   await Content.load();
   Store.I = Store(Content.I);
   await Store.I.load();
-  await Store.I.syncLang();
+  // The stored or system language may need content that failed to load: show the startup error.
+  if (!await Store.I.syncLang()) throw StateError('app language content failed to load');
   Store.I.wall = await Host.accent();
   _wire();
   // Разрешение могли отозвать в настройках Health Connect, пока приложение закрыто.
