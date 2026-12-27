@@ -647,6 +647,75 @@ void main() {
     expect(s.workouts.single.items.single.id, ex[0].id);
   });
 
+  testWidgets('выход с запущенным таймером первого упражнения просит подтверждения', (t) async {
+    size(t, 386, 835, 1.25);
+    final s = fresh();
+    final e = c.exercises.values.firstWhere(
+      (e) => e.type == 'str' && e.dose.sec && !e.dose.two && s.planner.allowed(e),
+    );
+    final r = s.addRoutine('Мини', [RoutineItem(e.id, 1, e.dose.hi, 0)]);
+    await open(t, RoutineScreen(r));
+    await t.tap(find.text('Начать'));
+    await settle(t);
+    await t.tap(find.text('Таймер'));
+    await settle(t, 2);
+    expect(find.text('Сбросить'), findsOneWidget);
+    expect(find.text('Готово'), findsOneWidget);
+    await t.tap(find.byTooltip('Закончить'));
+    await settle(t);
+    expect(find.text('Закончить сейчас?'), findsOneWidget);
+    expect(find.text('Ни одно упражнение не завершено, запись не сохранится.'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Отмена'));
+    await settle(t);
+    expect(find.text('Закончить сейчас?'), findsNothing);
+    expect(find.text('Сбросить'), findsOneWidget);
+    expect(find.text('1 из 1'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+    await t.tap(find.byTooltip('Закончить'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Закончить'));
+    await settle(t);
+    expect(find.text('Закончить сейчас?'), findsNothing);
+    expect(find.text('Таймер'), findsNothing);
+    expect(find.text('Начать'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+  });
+
+  testWidgets('чистый выход после пропуска упражнения не просит подтверждения', (t) async {
+    size(t, 386, 835, 1.25);
+    final s = fresh();
+    final ex = c.exercises.values
+        .where(
+          (e) =>
+              e.type == 'str' &&
+              !e.dose.sec &&
+              !e.dose.two &&
+              e.dose.hi >= 12 &&
+              e.dose.lo <= 10 &&
+              s.planner.allowed(e),
+        )
+        .take(2)
+        .toList();
+    expect(ex.length, 2);
+    final r = s.addRoutine('Мини', [
+      RoutineItem(ex[0].id, 2, 10, 0),
+      RoutineItem(ex[1].id, 2, 10, 0),
+    ]);
+    await open(t, RoutineScreen(r));
+    await t.tap(find.text('Начать'));
+    await settle(t);
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Пропустить упражнение?'), findsNothing);
+    expect(find.text('2 из 2'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Закончить сейчас?'), findsNothing);
+    expect(find.text('Начать'), findsOneWidget);
+    expect(s.workouts, isEmpty);
+  });
+
   testWidgets('комплекс проходится до конца, пустой черновик исчезает', (t) async {
     size(t, 386, 835, 1.25);
     final s = fresh()..palette = 'forest';

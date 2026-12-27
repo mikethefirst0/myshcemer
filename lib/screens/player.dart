@@ -267,7 +267,7 @@ class _PlayerState extends State<Player> {
   }
 
   Future<void> _exit() async {
-    if (_s == _S.done || (_done.isEmpty && _i == 0 && _set == 1 && _side == 0 && _s == _S.work)) {
+    if (_s == _S.done || (_done.isEmpty && _s == _S.work && !_dirty)) {
       Navigator.pop(context);
       return;
     }
