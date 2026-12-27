@@ -99,7 +99,9 @@ class TodayScreen extends StatelessWidget {
       ),
       children: [
         if (s.saveFailed)
-          const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+          const Warn([
+            'Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.',
+          ], action: Align(alignment: Alignment.centerLeft, child: _RetrySaveButton())),
         if (s.health && s.healthFailed)
           Warn(
             const ['Не удалось обновить Health Connect. Проверьте разрешение.'],
@@ -337,6 +339,41 @@ class _BackupReminderState extends State<_BackupReminder> {
       Store.I.changed();
     });
   }
+}
+
+/// Повторная попытка сохранить данные, когда хранилище снова доступно.
+class _RetrySaveButton extends StatefulWidget {
+  const _RetrySaveButton();
+
+  @override
+  State<_RetrySaveButton> createState() => _RetrySaveButtonState();
+}
+
+class _RetrySaveButtonState extends State<_RetrySaveButton> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final ok = await Store.I.retrySave();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Данные снова сохраняются' : 'Сохранить не удалось. Хранилище всё ещё недоступно.'),
+        ),
+      );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+    onPressed: _busy ? null : _retry,
+    icon: _busy ? const PendingSpinner() : const Icon(Icons.refresh_rounded, size: 19),
+    label: const Text('Повторить'),
+  );
 }
 
 /// Прерванная тренировка: продолжить, записать сделанное или убрать.

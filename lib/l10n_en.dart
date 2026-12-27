@@ -631,6 +631,8 @@ const en = <String, String>{
   'Сделать ещё одну': 'Do one more',
   'Начать тренировку': 'Start workout',
   'Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.': 'Data is not being saved: storage is unavailable. Results will be lost when the app closes.',
+  'Данные снова сохраняются': 'Your data is being saved again',
+  'Сохранить не удалось. Хранилище всё ещё недоступно.': 'Could not save. The storage is still unavailable.',
   'Тренировка на сегодня сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.': 'Today\'s workout is done. The same muscles need a rest day, but walking is fine.',
   'Проверьте мышцы': 'Test your muscles',
   'После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.': 'After the tests the plan will account for your weak spots. For now it is general. The short check covers the main areas; the full one adds small muscles and side differences.',

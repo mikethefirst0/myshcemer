@@ -32,7 +32,10 @@ class Store extends ChangeNotifier {
 
   /// Loads the content for a language; replaceable in tests.
   final Future<void> Function(String lang)? contentLoader;
-  Store(this.c, {this.contentLoader});
+
+  /// Writes the encoded state to storage; replaceable in tests.
+  final Future<bool> Function(String value)? saveWriter;
+  Store(this.c, {this.contentLoader, this.saveWriter});
 
   /// Сообщает о записанной или удалённой тренировке: так она попадает в Health Connect.
   static void Function(Workout w, bool added)? onWorkout;
@@ -453,20 +456,26 @@ class Store extends ChangeNotifier {
     if (copyLater != null) 'copyLater': copyLater!.toIso8601String(),
   };
 
-  Future<void> _save() async {
+  Future<bool> _save() async {
     try {
-      final ok = await _sp?.setString(_key, jsonEncode(_diskState())) ?? false;
-      if (saveFailed == ok) {
-        saveFailed = !ok;
-        notifyListeners();
-      }
+      final data = jsonEncode(_diskState());
+      final ok = saveWriter != null ? await saveWriter!(data) : (await _sp?.setString(_key, data)) ?? false;
+      _setSaveFailed(!ok);
+      return ok;
     } catch (_) {
-      if (!saveFailed) {
-        saveFailed = true;
-        notifyListeners();
-      }
+      _setSaveFailed(true);
+      return false;
     }
   }
+
+  void _setSaveFailed(bool failed) {
+    if (saveFailed == failed) return;
+    saveFailed = failed;
+    notifyListeners();
+  }
+
+  /// Tries to save the current state again after a storage failure.
+  Future<bool> retrySave() => _save();
 
   Map<String, TestResult> get latest {
     if (_latest != null) return _latest!;
