@@ -4,6 +4,79 @@ import 'models.dart';
 /// Зоны дневника боли: те же, что «беречь» в профиле, без общих состояний.
 const painZones = ['neck', 'shoulder', 'wrist', 'back', 'hip', 'groin', 'knee', 'ankle', 'heel'];
 
+/// Maps content muscles to the closest diary pain zone.
+const _muscleZones = <String, String>{
+  'dnf': 'neck',
+  'scm': 'neck',
+  'neckext': 'neck',
+  'uptrap': 'neck',
+  'midtrap': 'shoulder',
+  'serratus': 'shoulder',
+  'antdelt': 'shoulder',
+  'middelt': 'shoulder',
+  'postdelt': 'shoulder',
+  'supra': 'shoulder',
+  'infra': 'shoulder',
+  'subscap': 'shoulder',
+  'pec': 'shoulder',
+  'biceps': 'shoulder',
+  'triceps': 'shoulder',
+  'brachialis': 'wrist',
+  'supin': 'wrist',
+  'pronat': 'wrist',
+  'wristext': 'wrist',
+  'wristflex': 'wrist',
+  'handint': 'wrist',
+  'lowtrap': 'back',
+  'rhomb': 'back',
+  'lats': 'back',
+  'rectus': 'back',
+  'tva': 'back',
+  'obliq': 'back',
+  'ql': 'back',
+  'erector': 'back',
+  'multif': 'back',
+  'diaph': 'back',
+  'pelvic': 'groin',
+  'addu': 'groin',
+  'gmax': 'hip',
+  'gmed': 'hip',
+  'gmin': 'hip',
+  'tfl': 'hip',
+  'iliopsoas': 'hip',
+  'piri': 'hip',
+  'quad': 'knee',
+  'vmo': 'knee',
+  'rectfem': 'knee',
+  'hambf': 'knee',
+  'hammed': 'knee',
+  'gastroc': 'heel',
+  'soleus': 'heel',
+  'tibant': 'ankle',
+  'tibpost': 'ankle',
+  'peron': 'ankle',
+  'footcore': 'ankle',
+  'toeflex': 'ankle',
+};
+
+String? painZoneForMuscles(Iterable<String> muscles) {
+  for (final m in muscles) {
+    final zone = _muscleZones[m];
+    if (zone != null) return zone;
+  }
+  return null;
+}
+
+/// Suggests a diary zone from an exercise restriction or the muscles it loads.
+String? painZoneForExercise(Exercise e) {
+  for (final zone in e.caut) {
+    if (painZones.contains(zone)) return zone;
+  }
+  return painZoneForMuscles([...e.primary, ...e.secondary]);
+}
+
+String? painZoneForTest(MuscleTest t) => painZoneForMuscles(t.muscles);
+
 /// mild: до 2, нагрузка прежняя. reduce: 3–5, доза меньше. stop: от 6 или боль растёт.
 enum PainState { none, mild, reduce, stop }
 

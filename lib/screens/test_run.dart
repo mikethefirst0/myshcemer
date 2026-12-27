@@ -7,6 +7,7 @@ import '../ui.dart';
 import '../data/content.dart';
 import '../logic/dynamics.dart';
 import '../logic/models.dart';
+import '../logic/pain.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
@@ -14,6 +15,7 @@ import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
 import '../widgets/dynamics.dart';
 import 'exercise.dart';
+import 'pain.dart';
 
 const scaleNames = ['Не получилось', 'Слабо, с подменой', 'Получилось, но с трудом', 'Уверенно и чисто'];
 const confText = {
@@ -35,7 +37,7 @@ class TestRun extends StatefulWidget {
 class _TestRunState extends State<TestRun> {
   int _i = 0;
   double? _l, _r;
-  bool _pain = false;
+  bool _pain = false, _saving = false;
   final _busy = <String>{};
   final _done = <TestResult>[];
 
@@ -48,8 +50,21 @@ class _TestRunState extends State<TestRun> {
     _busy.clear();
   });
 
-  void _save() {
-    final r = TestResult(t.id, DateTime.now(), _l, _r, _pain);
+  Future<void> _save() async {
+    if (_saving) return;
+    final test = t;
+    final r = TestResult(test.id, DateTime.now(), _l, _r, _pain);
+    if (_pain) {
+      setState(() => _saving = true);
+      try {
+        await showPainSheet(context, zone: painZoneForTest(test), about: test.name, initialLevel: 4);
+      } catch (_) {
+        // The test result is still saved if the check-in cannot be opened.
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      if (!mounted) return;
+    }
     Store.I.addTest(r);
     _done.add(r);
     _next();
@@ -149,7 +164,7 @@ class _TestRunState extends State<TestRun> {
         ),
         const SizedBox(height: 4),
         FilledButton(
-          onPressed: ready && _busy.isEmpty ? _save : null,
+          onPressed: ready && _busy.isEmpty && !_saving ? _save : null,
           child: Text(last ? 'Сохранить' : 'Сохранить и дальше'),
         ),
         const H('О точности'),

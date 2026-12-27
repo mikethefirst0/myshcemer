@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../ui.dart';
 
 import '../data/content.dart';
@@ -21,12 +23,26 @@ void openArticle(BuildContext context, String id) {
 }
 
 /// Отметка боли: зона и уровень 0–10.
-void showPainSheet(BuildContext context, [String? zone]) {
+Future<void> showPainSheet(BuildContext context, {String? zone, String? about, int? initialLevel}) {
   final s = Store.I;
-  int last(String z) => s.pain[z]?.level ?? 3;
-  var z = zone ?? painAsk(s.pains, DateTime.now()).firstOrNull ?? 'knee';
-  var l = last(z).toDouble();
-  showModalBottomSheet<void>(
+  final now = DateTime.now();
+  int defaultLevel(String v) {
+    if (initialLevel != null) {
+      final today = s.pains.where((p) => p.zone == v && Store.day(p.date) == Store.day(now)).toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+      return today.isEmpty ? initialLevel : math.max(today.last.level, initialLevel);
+    }
+    return s.pain[v]?.level ?? 3;
+  }
+
+  String? recentZone() {
+    final notes = [...s.pains]..sort((a, b) => b.date.compareTo(a.date));
+    return notes.firstOrNull?.zone;
+  }
+
+  var z = zone ?? painAsk(s.pains, now).firstOrNull ?? recentZone() ?? 'knee';
+  var l = defaultLevel(z).toDouble();
+  return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -40,6 +56,11 @@ void showPainSheet(BuildContext context, [String? zone]) {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('Где болит и насколько', style: c.tt.titleLarge),
+              if (about != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(about, style: c.tt.titleSmall),
+                ),
               const SizedBox(height: 4),
               Text('Оцените самую сильную боль за сегодня: при нагрузке или после неё.', style: c.tt.bodySmall),
               const SizedBox(height: 14),
@@ -48,7 +69,7 @@ void showPainSheet(BuildContext context, [String? zone]) {
                 value: z,
                 onChanged: (v) => set(() {
                   z = v;
-                  l = last(v).toDouble();
+                  l = defaultLevel(v).toDouble();
                 }),
               ),
               const SizedBox(height: 16),
@@ -70,10 +91,12 @@ void showPainSheet(BuildContext context, [String? zone]) {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () {
-                    final now = DateTime.now();
-                    final old = s.pains.where((p) => p.zone == z && Store.day(p.date) == Store.day(now)).firstOrNull;
+                    final savedAt = DateTime.now();
+                    final old = s.pains
+                        .where((p) => p.zone == z && Store.day(p.date) == Store.day(savedAt))
+                        .firstOrNull;
                     final at = old == null ? -1 : s.pains.indexOf(old);
-                    s.setPain(z, l.round(), now);
+                    s.setPain(z, l.round(), savedAt);
                     final saved = s.pains.last;
                     final text = painText(s.pain[z]!);
                     Navigator.pop(c);
@@ -133,7 +156,7 @@ class PainCard extends StatelessWidget {
     final act = s.pain.values.where((p) => p.active && p.level > 0).toList();
     final stop = act.any((p) => p.state == PainState.stop);
     return AppCard(
-      onTap: () => showPainSheet(context, ask.firstOrNull),
+      onTap: () => showPainSheet(context, zone: ask.firstOrNull),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -235,7 +258,7 @@ class PainSection extends StatelessWidget {
     var l = s.pains.where((p) => p.zone == z).toList()..sort((a, b) => a.date.compareTo(b.date));
     if (l.length > 30) l = l.sublist(l.length - 30);
     return AppCard(
-      onTap: () => showPainSheet(context, z),
+      onTap: () => showPainSheet(context, zone: z),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

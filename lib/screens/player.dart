@@ -12,6 +12,7 @@ import '../palette.dart';
 import '../data/content.dart';
 import '../logic/active.dart';
 import '../logic/models.dart';
+import '../logic/pain.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
@@ -21,6 +22,7 @@ import '../widgets/body_map.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'exercise.dart';
+import 'pain.dart';
 import 'today.dart';
 
 enum _S { work, rest, rate, done }
@@ -58,6 +60,7 @@ class _PlayerState extends State<Player> {
   /// Таймер запущен человеком: дальше стороны, отдых и подходы этого упражнения идут сами.
   bool _auto = false;
   bool _voiceBusy = false;
+  bool _rating = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
 
@@ -278,12 +281,30 @@ class _PlayerState extends State<Player> {
     _say([if (_side == 0) 'Подход $_set', if (it.sides == 2) _sideName].join('. '));
   }
 
-  void _rate(String f) {
+  Future<void> _rate(String f) async {
+    if (_rating) return;
+    final row = _i;
+    final item = it;
+    final ex = item.ex, sets = item.sets, target = item.target;
+    final kg = _kg;
+    final kcal = item.kcal(Store.I.profile.weight);
+    final secs = item.seconds;
     tick();
-    _rows.add(_i);
-    _done.add(DoneExercise(it.ex.id, it.sets, it.target, f, _kg));
-    _kcal += it.kcal(Store.I.profile.weight);
-    _secs += it.seconds;
+    if (f == 'pain') {
+      setState(() => _rating = true);
+      try {
+        await showPainSheet(context, zone: painZoneForExercise(ex), about: ex.name, initialLevel: 4);
+      } catch (_) {
+        // The pain feedback is still recorded if the check-in cannot be opened.
+      } finally {
+        if (mounted) setState(() => _rating = false);
+      }
+      if (!mounted) return;
+    }
+    _rows.add(row);
+    _done.add(DoneExercise(ex.id, sets, target, f, kg));
+    _kcal += kcal;
+    _secs += secs;
     _advance();
   }
 
@@ -642,7 +663,7 @@ class _PlayerState extends State<Player> {
           ('pain', 'Было больно', 'Упражнение встанет на паузу на 2 недели', Icons.bolt, Status.pain),
         ])
           AppCard(
-            onTap: () => _rate(f),
+            onTap: _rating ? null : () => _rate(f),
             child: Row(
               children: [
                 IconBox(i, color: statusColor(context, c)),
