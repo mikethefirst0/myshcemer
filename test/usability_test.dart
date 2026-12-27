@@ -237,6 +237,58 @@ void main() {
     expect(Store.I.workouts.length, 1);
   });
 
+  testWidgets('удаление результата теста можно отменить', (t) async {
+    await boot(t);
+    final now = DateTime.now();
+    final old = TestResult('t_dnf', now.subtract(const Duration(days: 7)), 10, null, false);
+    final recent = TestResult('t_dnf', now, 25, null, false);
+    Store.I
+      ..addTest(old)
+      ..addTest(recent);
+    await settle(t);
+    await selectTab(t, 'Прогресс');
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    await t.scrollUntilVisible(find.text('Удержание кивка лёжа'), 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, -160));
+    await settle(t);
+
+    final del = find.byTooltip('Удалить результат');
+    expect(del, findsOneWidget);
+    await t.tap(del);
+    await settle(t);
+    expect(find.text('Удалить результат теста?'), findsOneWidget);
+    expect(
+      find.text('Удержание кивка лёжа, ${ruDate(recent.date)}. План пересчитается по оставшимся замерам.'),
+      findsOneWidget,
+    );
+    expect(find.byType(TestRun), findsNothing);
+
+    await t.tap(find.widgetWithText(TextButton, 'Отмена'));
+    await settle(t);
+    expect(find.text('Удалить результат теста?'), findsNothing);
+    expect(Store.I.tests.length, 2);
+    expect(find.text('25 с'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Удалить результат'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Удалить'));
+    await settle(t);
+    expect(Store.I.tests.length, 1);
+    expect(Store.I.tests.single, same(old));
+    expect(Store.I.latest['t_dnf'], same(old));
+    expect(find.text('10 с'), findsOneWidget);
+    expect(find.text('Результат удалён'), findsOneWidget);
+
+    await t.tap(find.text('Вернуть'));
+    await settle(t);
+    expect(Store.I.tests.length, 2);
+    expect(Store.I.tests, [old, recent]);
+    expect(Store.I.latest['t_dnf'], same(recent));
+    expect(find.text('25 с'), findsOneWidget);
+  });
+
   testWidgets('прогресс без записей предлагает проверку и тренировку', (t) async {
     await boot(t);
     await selectTab(t, 'Прогресс');

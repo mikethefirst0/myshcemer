@@ -341,6 +341,17 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  void deleteTest(TestResult r) {
+    if (!tests.remove(r)) return;
+    changed();
+  }
+
+  void restoreTest(TestResult r, int index) {
+    if (tests.contains(r)) return;
+    tests.insert(index.clamp(0, tests.length), r);
+    changed();
+  }
+
   /// own: отзывы по строкам своего комплекса в том же порядке, что и w.items.
   List<String> addWorkout(Workout w, {Routine? routine, List<RoutineItem?> own = const []}) {
     if (w.kind == 'program') start ??= day(w.date);

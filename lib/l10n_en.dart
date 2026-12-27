@@ -767,6 +767,10 @@ const en = <String, String>{
   'Открыть настройки': 'Open settings',
   'Пропустить тест?': 'Skip this test?',
   'Введённые ответы не сохранятся. Уже сохранённые тесты останутся.': 'The entered answers will not be saved. Tests you already saved will stay.',
+  'Удалить результат': 'Delete result',
+  'Удалить результат теста?': 'Delete test result?',
+  '{0}, {1}. План пересчитается по оставшимся замерам.': '{0}, {1}. The plan will be recalculated from the remaining results.',
+  'Результат удалён': 'Result deleted',
 };
 
 const enPlural = <String, (String, String)>{

@@ -403,6 +403,25 @@ class _TestCard extends StatelessWidget {
             const SizedBox(width: 12),
             CustomPaint(size: const Size(96, 44), painter: _Spark(pts, context.cs.primary, context.cs.outlineVariant)),
           ],
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: tr('Удалить результат'),
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () async {
+              final ok = await confirm(
+                context,
+                'Удалить результат теста?',
+                '${t.name}, ${ruDate(last.date)}. План пересчитается по оставшимся замерам.',
+                'Удалить',
+                danger: true,
+              );
+              if (!ok || !context.mounted) return;
+              final at = Store.I.tests.indexOf(last);
+              if (at < 0) return;
+              Store.I.deleteTest(last);
+              undo(context, 'Результат удалён', () => Store.I.restoreTest(last, at));
+            },
+          ),
         ],
       ),
     );

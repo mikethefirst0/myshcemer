@@ -187,6 +187,38 @@ void main() {
     expect(n.report(), contains('25 с'));
   });
 
+  test('удаление и возврат результата теста пересчитывают последний замер', () {
+    final s = store();
+    final now = DateTime.now();
+    final old = TestResult('t_dnf', now.subtract(const Duration(days: 7)), 10, null, false);
+    final recent = TestResult('t_dnf', now, 25, null, false);
+    s
+      ..addTest(old)
+      ..addTest(recent);
+    final m = c.tests['t_dnf']!.muscles.first;
+    final before = s.state[m]!.score!;
+    expect(s.latest['t_dnf'], same(recent));
+    expect(s.report(), contains('25 с'));
+
+    s.deleteTest(recent);
+    expect(s.tests, [old]);
+    expect(s.latest['t_dnf'], same(old));
+    expect(s.state[m]!.score, lessThan(before));
+    expect(s.report(), isNot(contains('25 с')));
+
+    s.restoreTest(recent, 1);
+    expect(s.tests, [old, recent]);
+    expect(s.latest['t_dnf'], same(recent));
+    expect(s.state[m]!.score, before);
+
+    s.deleteTest(recent);
+    s.deleteTest(recent);
+    expect(s.tests, [old]);
+    s.restoreTest(recent, 1);
+    s.restoreTest(recent, 1);
+    expect(s.tests, [old, recent]);
+  });
+
   test('данные переживают перезапуск', () async {
     final a = store();
     await a.load();
