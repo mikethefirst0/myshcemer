@@ -127,6 +127,63 @@ class _PendingSwitchTileState extends State<PendingSwitchTile> {
   );
 }
 
+/// Индикатор ожидания для кнопок и строк: 18dp и подпись для озвучки.
+class PendingSpinner extends StatelessWidget {
+  const PendingSpinner({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 18,
+    height: 18,
+    child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Подождите…')),
+  );
+}
+
+/// Строка действия, которое ждёт ответа: показывает ход ожидания и не даёт нажать дважды.
+class PendingActionTile extends StatefulWidget {
+  final Widget title;
+  final Widget subtitle;
+  final Widget? leading;
+  final bool chevron;
+  final FutureOr<void> Function() onTap;
+  const PendingActionTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.leading,
+    this.chevron = true,
+    required this.onTap,
+  });
+
+  @override
+  State<PendingActionTile> createState() => _PendingActionTileState();
+}
+
+class _PendingActionTileState extends State<PendingActionTile> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    final r = widget.onTap();
+    if (r is! Future) return;
+    setState(() => _busy = true);
+    try {
+      await r;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: widget.leading,
+    title: widget.title,
+    subtitle: widget.subtitle,
+    trailing: _busy ? const PendingSpinner() : (widget.chevron ? const Icon(Icons.chevron_right) : null),
+    onTap: _busy ? null : _run,
+  );
+}
+
 Future<void> openUrl(BuildContext c, String u) async {
   var ok = false;
   try {

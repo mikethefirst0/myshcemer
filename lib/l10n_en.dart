@@ -804,6 +804,7 @@ const en = <String, String>{
   'Не удалось обновить Health Connect. Проверьте разрешение.': 'Could not update Health Connect. Check the permission.',
   'Загружаем язык…': 'Loading the language…',
   'Не удалось загрузить язык. Проверьте подключение к интернету.': 'Could not load the language. Check your internet connection.',
+  'Подождите…': 'Please wait…',
 };
 
 const enPlural = <String, (String, String)>{

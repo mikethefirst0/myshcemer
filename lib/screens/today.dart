@@ -275,9 +275,28 @@ class _News extends StatelessWidget {
 
 /// Напоминание сохранить копию данных: файл — единственная защита истории после отключения
 /// автокопии Android. Кнопка контурная: главное действие экрана остаётся у тренировки.
-class _BackupReminder extends StatelessWidget {
+class _BackupReminder extends StatefulWidget {
   final Backup b;
   const _BackupReminder(this.b);
+
+  @override
+  State<_BackupReminder> createState() => _BackupReminderState();
+}
+
+class _BackupReminderState extends State<_BackupReminder> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await saveBackup(context);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Backup get b => widget.b;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -290,8 +309,8 @@ class _BackupReminder extends StatelessWidget {
         Text(_body, style: context.tt.bodyMedium),
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: () => saveBackup(context),
-          icon: const Icon(Icons.save_alt),
+          onPressed: _busy ? null : _save,
+          icon: _busy ? const PendingSpinner() : const Icon(Icons.save_alt),
           label: const Text('Сохранить копию'),
         ),
         const SizedBox(height: 8),

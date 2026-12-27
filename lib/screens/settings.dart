@@ -280,18 +280,25 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 children: [
-                  _row(
-                    context,
-                    'Сохранить копию',
-                    copied == null ? 'Копии ещё не было' : 'Последняя копия: ${ruDate(copied)}',
-                    () => saveBackup(context),
+                  PendingActionTile(
+                    title: Text('Сохранить копию', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      copied == null ? 'Копии ещё не было' : 'Последняя копия: ${ruDate(copied)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    onTap: () => saveBackup(context),
                   ),
-                  _row(context, 'Восстановить из копии', 'Заменит текущие данные', () => _import(context)),
+                  PendingActionTile(
+                    title: Text('Восстановить из копии', style: context.tt.titleSmall),
+                    subtitle: Text('Заменит текущие данные', style: context.tt.bodySmall),
+                    onTap: () => _import(context),
+                  ),
                   if (s.canUndoImport)
-                    ListTile(
+                    PendingActionTile(
                       leading: Icon(Icons.undo_rounded, color: context.cs.primary),
                       title: Text('Вернуть прежние данные', style: context.tt.titleSmall),
                       subtitle: Text('Отменить восстановление из копии', style: context.tt.bodySmall),
+                      chevron: false,
                       onTap: () => _undoImport(context),
                     ),
                   _row(context, 'Удалить все данные', 'Вернёт приложение к началу', () async {

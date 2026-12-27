@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -41,6 +42,11 @@ class _FakePicker extends FilePickerPlatform {
   Uri? result;
   Object? error;
   int calls = 0;
+  int pickCalls = 0;
+
+  /// Если задано, окно выбора файла остаётся открытым до завершения.
+  Completer<void>? holdSave;
+  Completer<void>? holdPick;
   String? fileName;
   Uint8List? bytes;
   List<PlatformFile> picked = const [];
@@ -58,7 +64,11 @@ class _FakePicker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => picked;
+  }) async {
+    pickCalls++;
+    if (holdPick != null) await holdPick!.future;
+    return picked;
+  }
 
   @override
   Future<Uri?> saveFile({
@@ -78,6 +88,7 @@ class _FakePicker extends FilePickerPlatform {
     calls++;
     this.fileName = fileName;
     this.bytes = bytes;
+    if (holdSave != null) await holdSave!.future;
     if (error != null) throw error!;
     return result;
   }
@@ -451,4 +462,123 @@ void main() {
       await close(t);
     });
   }
+
+  testWidgets('сохранение копии в настройках показывает ожидание и не открывает окно дважды', (t) async {
+    final old = FilePickerPlatform.instance;
+    final picker = _FakePicker()
+      ..result = Uri.file('/tmp/backup.json')
+      ..holdSave = Completer<void>();
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = old);
+
+    await boot(t);
+    await t.tap(find.byIcon(Icons.settings_outlined));
+    await settle(t);
+    await show(t, find.text('Сохранить копию'));
+    await t.tap(find.text('Сохранить копию'));
+    await t.pump();
+    expect(picker.calls, 1);
+    final tile = find.ancestor(of: find.text('Сохранить копию'), matching: find.byType(ListTile));
+    expect(find.descendant(of: tile, matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+    expect(t.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator)).semanticsLabel, 'Подождите…');
+    expect(t.widget<ListTile>(tile).onTap, isNull);
+    await t.tap(find.text('Сохранить копию'), warnIfMissed: false);
+    await settle(t);
+    expect(picker.calls, 1);
+    expect(Store.I.copied, isNull);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await shot(t, 'backup_pending_save_ru');
+
+    picker.holdSave!.complete();
+    picker.holdSave = null;
+    await settle(t);
+    expect(Store.I.copied, isNotNull);
+    expect(find.text('Копия сохранена'), findsOneWidget);
+    expect(find.descendant(of: tile, matching: find.byType(CircularProgressIndicator)), findsNothing);
+    // После завершения строка снова доступна.
+    picker.result = null;
+    await tap(t, find.text('Сохранить копию'));
+    expect(picker.calls, 2);
+    await close(t);
+  });
+
+  testWidgets('напоминание показывает ожидание сохранения и не открывает окно дважды', (t) async {
+    final old = FilePickerPlatform.instance;
+    final picker = _FakePicker()
+      ..result = Uri.file('/tmp/backup.json')
+      ..holdSave = Completer<void>();
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = old);
+
+    await boot(t);
+    await pains(t, 5);
+    await show(t, find.text(title));
+    await t.tap(find.text('Сохранить копию'));
+    await t.pump();
+    expect(picker.calls, 1);
+    final button = find.ancestor(of: find.text('Сохранить копию'), matching: find.byType(OutlinedButton));
+    expect(t.widget<OutlinedButton>(button).onPressed, isNull);
+    expect(find.descendant(of: button, matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+    await t.tap(find.text('Сохранить копию'), warnIfMissed: false);
+    await settle(t);
+    expect(picker.calls, 1);
+    await shot(t, 'backup_pending_save_today_ru');
+
+    picker.holdSave!.complete();
+    picker.holdSave = null;
+    await settle(t);
+    expect(Store.I.copied, isNotNull);
+    expect(find.text('Копия сохранена'), findsOneWidget);
+    expect(find.text(title), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('восстановление из копии показывает ожидание и не открывает выбор файла дважды', (t) async {
+    final old = FilePickerPlatform.instance;
+    final ex = Content.I.exercises.keys.first;
+    final src = Store(Content.I)
+      ..onboarded = true
+      ..name = 'muscle'
+      ..langPref = 'ru'
+      ..pinned.add(ex);
+    final picker = _FakePicker()
+      ..picked = [_FakeFile('backup.json', Uint8List.fromList(utf8.encode(jsonEncode(src.toJson()))))]
+      ..holdPick = Completer<void>();
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = old);
+    mockHost(t);
+
+    await boot(t);
+    Store.I
+      ..name = 'ru'
+      ..changed();
+    await settle(t);
+    await t.tap(find.byIcon(Icons.settings_outlined));
+    await settle(t);
+    await show(t, find.text('Восстановить из копии'));
+    await t.tap(find.text('Восстановить из копии'));
+    await t.pump();
+    expect(picker.pickCalls, 1);
+    final tile = find.ancestor(of: find.text('Восстановить из копии'), matching: find.byType(ListTile));
+    expect(find.descendant(of: tile, matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+    expect(t.widget<ListTile>(tile).onTap, isNull);
+    await t.tap(find.text('Восстановить из копии'), warnIfMissed: false);
+    await settle(t);
+    expect(picker.pickCalls, 1);
+    expect(find.text('Восстановить данные?'), findsNothing);
+    await shot(t, 'backup_pending_restore_ru');
+
+    picker.holdPick!.complete();
+    picker.holdPick = null;
+    await settle(t);
+    expect(find.text('Восстановить данные?'), findsOneWidget);
+    await t.tap(find.text('Заменить'));
+    await settle(t);
+    expect(Store.I.name, 'muscle');
+    expect(Store.I.pinned, [ex]);
+    expect(find.text('Данные восстановлены'), findsOneWidget);
+    expect(find.text('Вернуть прежние данные'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await close(t);
+  });
 }
