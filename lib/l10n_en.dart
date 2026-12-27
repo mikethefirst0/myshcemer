@@ -548,7 +548,6 @@ const en = <String, String>{
   'повторная проверка': 're-check reminder',
   'Название приложения': 'App name',
   'Как в системе ({0})': 'Same as system ({0})',
-  'Подпись под иконкой сменить не удалось': 'Could not change the label under the icon',
   'Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.': 'The label under the icon also changes once you minimize the app. The home screen may move the icon to another place.',
   'Данные': 'Data',
   'Сохранить копию': 'Save a backup',
@@ -807,6 +806,8 @@ const en = <String, String>{
   'Загружаем язык…': 'Loading the language…',
   'Не удалось загрузить язык. Проверьте подключение к интернету.': 'Could not load the language. Check your internet connection.',
   'Подождите…': 'Please wait…',
+  'Меняем название…': 'Changing the name…',
+  'Не удалось сменить название. Подпись под иконкой осталась прежней.': 'Could not change the name. The label under the icon stays the same.',
 };
 
 const enPlural = <String, (String, String)>{

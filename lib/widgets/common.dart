@@ -439,22 +439,30 @@ class Pick<T> extends StatelessWidget {
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onChanged;
-  const Pick({super.key, required this.options, required this.value, required this.onChanged});
+
+  /// Disables taps and dims the chips without losing the current selection.
+  final bool enabled;
+  const Pick({super.key, required this.options, required this.value, required this.onChanged, this.enabled = true});
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      for (final e in options.entries)
-        ChoiceChip(
-          label: Text(e.value),
-          selected: e.key == value,
-          onSelected: (_) {
-            tick();
-            onChanged(e.key);
-          },
-        ),
-    ],
+  Widget build(BuildContext context) => Opacity(
+    opacity: enabled ? 1 : 0.6,
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final e in options.entries)
+          ChoiceChip(
+            label: Text(e.value),
+            selected: e.key == value,
+            onSelected: enabled
+                ? (_) {
+                    tick();
+                    onChanged(e.key);
+                  }
+                : null,
+          ),
+      ],
+    ),
   );
 }
 

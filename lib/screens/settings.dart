@@ -200,37 +200,8 @@ class SettingsScreen extends StatelessWidget {
                 if (v != s.langPref) s.pickLang(v);
               },
             ),
-            if (s.langBusy)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr(langLoadingText)),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(langLoadingText, style: context.tt.bodySmall)),
-                  ],
-                ),
-              ),
-            if (!s.langBusy && s.langFailed != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Warn(
-                  const [langLoadErrorText],
-                  action: Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                      onPressed: () => s.pickLang(s.langFailed!),
-                      icon: const Icon(Icons.refresh_rounded, size: 19),
-                      label: const Text('Повторить'),
-                    ),
-                  ),
-                ),
-              ),
+            if (s.langBusy) _busyNote(context, langLoadingText),
+            if (!s.langBusy && s.langFailed != null) _retryNote(langLoadErrorText, () => s.pickLang(s.langFailed!)),
             if (s.langSync)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -240,13 +211,13 @@ class SettingsScreen extends StatelessWidget {
             Pick(
               options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
               value: s.name,
-              onChanged: (v) async {
-                if (v == s.name) return;
-                s.name = v;
-                s.changed();
-                if (!await Host.setName(v) && context.mounted) toast(context, 'Подпись под иконкой сменить не удалось');
+              enabled: !s.nameBusy,
+              onChanged: (v) {
+                if (v != s.name) s.pickName(v);
               },
             ),
+            if (s.nameBusy) _busyNote(context, nameLoadingText),
+            if (!s.nameBusy && s.nameFailed != null) _retryNote(nameErrorText, () => s.pickName(s.nameFailed!)),
             const SizedBox(height: 6),
             Text(
               'Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.',
@@ -366,6 +337,35 @@ class SettingsScreen extends StatelessWidget {
           ],
         );
       },
+    ),
+  );
+
+  /// Ход ожидания ответа платформы: спиннер 18dp и подпись под выбором.
+  Widget _busyNote(BuildContext c, String text) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      children: [
+        SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr(text))),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text, style: c.tt.bodySmall)),
+      ],
+    ),
+  );
+
+  /// Сообщение о сбое с кнопкой повтора (≥ 48dp) под выбором.
+  Widget _retryNote(String text, VoidCallback retry) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Warn(
+      [text],
+      action: Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: retry,
+          icon: const Icon(Icons.refresh_rounded, size: 19),
+          label: const Text('Повторить'),
+        ),
+      ),
     ),
   );
 

@@ -24,6 +24,12 @@ const langLoadingText = 'Загружаем язык…';
 /// Failure of loading the content for the chosen language.
 const langLoadErrorText = 'Не удалось загрузить язык. Проверьте подключение к интернету.';
 
+/// Pending state of an app name change.
+const nameLoadingText = 'Меняем название…';
+
+/// Failure of changing the launcher label for the chosen app name.
+const nameErrorText = 'Не удалось сменить название. Подпись под иконкой осталась прежней.';
+
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
   static const _unreadableKey = 'opora_v1_unreadable';
@@ -98,6 +104,12 @@ class Store extends ChangeNotifier {
 
   /// Language preference whose content failed to load; shown with a retry action. Transient.
   String? langFailed;
+
+  /// App name is being applied to the launcher label right now. Transient: not saved to disk.
+  bool nameBusy = false;
+
+  /// App name whose launcher label failed to change; shown with a retry action. Transient.
+  String? nameFailed;
 
   /// Версия, о новинках которой человек уже прочитал. У новой установки это текущая версия.
   String seen = appVersion;
@@ -325,6 +337,35 @@ class Store extends ChangeNotifier {
     health = false;
     healthFailed = false;
     changed();
+  }
+
+  /// App name chosen by the person. The launcher label is updated first; on failure the previous
+  /// name stays active and [nameFailed] points at the choice that failed. Returns false when the
+  /// label could not be changed or another change is already pending.
+  Future<bool> pickName(String id) async {
+    if (nameBusy) return false;
+    if (id == name) {
+      nameFailed = null;
+      return true;
+    }
+    nameBusy = true;
+    nameFailed = null;
+    notifyListeners();
+    try {
+      if (!await Host.setName(id)) {
+        nameFailed = id;
+        return false;
+      }
+      name = id;
+      changed();
+      return true;
+    } catch (_) {
+      nameFailed = id;
+      return false;
+    } finally {
+      nameBusy = false;
+      notifyListeners();
+    }
   }
 
   /// Language chosen by the person. On Android 13+ it also goes to the system and is stored there.
