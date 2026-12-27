@@ -18,17 +18,139 @@ import 'screens/settings.dart';
 import 'screens/shell.dart';
 import 'screens/today.dart';
 import 'theme.dart';
+import 'widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Внутри встроенного просмотра браузер запрещает менять адрес страницы.
   setUrlStrategy(null);
+  runApp(const Bootstrap());
+}
+
+/// Запуск приложения: загрузка, экран ошибки с повтором и сам интерфейс.
+class Bootstrap extends StatefulWidget {
+  /// Загрузка данных. В тестах её можно подменить.
+  final Future<void> Function()? boot;
+  const Bootstrap({super.key, this.boot});
+  @override
+  State<Bootstrap> createState() => _BootstrapState();
+}
+
+enum _Phase { loading, error, ready }
+
+class _BootstrapState extends State<Bootstrap> {
+  _Phase _phase = _Phase.loading;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    if (_phase != _Phase.loading) setState(() => _phase = _Phase.loading);
+    try {
+      await (widget.boot ?? _boot)();
+      if (!mounted) return;
+      setState(() => _phase = _Phase.ready);
+      // Ссылки из уведомлений и виджета открываются, когда оболочка уже на экране.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Host.onOpen(openLink);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _phase = _Phase.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_phase == _Phase.ready) return const OporaApp();
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _phase == _Phase.loading ? const _Loading() : _startError(context),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _startError(BuildContext context) => AppCard(
+    padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.error_outline_rounded, size: 44, color: context.cs.primary),
+        const SizedBox(height: 14),
+        Text('Не удалось загрузить данные приложения.', textAlign: TextAlign.center, style: context.tt.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          'Проверьте подключение к интернету и попробуйте ещё раз.',
+          textAlign: TextAlign.center,
+          style: context.tt.bodyMedium,
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: _start,
+          style: FilledButton.styleFrom(minimumSize: const Size(180, 52)),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Повторить'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox(
+        width: 44,
+        height: 44,
+        child: CircularProgressIndicator(strokeWidth: 4, semanticsLabel: tr('Загрузка…')),
+      ),
+      const SizedBox(height: 18),
+      ExcludeSemantics(child: Text('Загрузка…', style: context.tt.bodyLarge)),
+    ],
+  );
+}
+
+/// Загружает содержимое, данные и применяет системные настройки Android.
+Future<void> _boot() async {
   await Content.load();
   Store.I = Store(Content.I);
   await Store.I.load();
   await Store.I.syncLang();
   Store.I.wall = await Host.accent();
-  runApp(const OporaApp());
+  _wire();
+  // Разрешение могли отозвать в настройках Health Connect, пока приложение закрыто.
+  if (Store.I.health && await Host.health() != 'on') {
+    Store.I.health = false;
+    Store.I.changed();
+  }
+}
+
+/// Подключает синхронизацию плана, напоминаний, виджета и языка. Повтор после сбоя не дублирует подписки.
+bool _wired = false;
+void _wire() {
+  if (_wired) return;
+  _wired = true;
   _sync();
   Store.I.addListener(_sync);
   Store.onWorkout = _health;
@@ -41,12 +163,6 @@ Future<void> main() async {
     },
   );
   WidgetsBinding.instance.addObserver(_locales);
-  await Host.onOpen(openLink);
-  // Разрешение могли отозвать в настройках Health Connect.
-  if (Store.I.health && await Host.health() != 'on') {
-    Store.I.health = false;
-    Store.I.changed();
-  }
 }
 
 // ignore: unused_element

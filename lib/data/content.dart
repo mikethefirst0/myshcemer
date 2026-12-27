@@ -228,10 +228,18 @@ class Content {
   static late Content I;
 
   /// Английские тексты лежат отдельно и накладываются на записи по идентификатору.
-  static Future<void> load([String lang = 'ru']) async {
-    final j = jsonDecode(await rootBundle.loadString('assets/data/content.json')) as Map<String, dynamic>;
-    if (lang == 'en') overlay(j, jsonDecode(await rootBundle.loadString('assets/data/content_en.json')));
-    I = Content._(j);
+  /// При сбое неудачная загрузка убирается из кэша ресурсов, чтобы повтор перечитал файлы.
+  static Future<void> load([String lang = 'ru', AssetBundle? bundle]) async {
+    final b = bundle ?? rootBundle;
+    try {
+      final j = jsonDecode(await b.loadString('assets/data/content.json')) as Map<String, dynamic>;
+      if (lang == 'en') overlay(j, jsonDecode(await b.loadString('assets/data/content_en.json')));
+      I = Content._(j);
+    } catch (_) {
+      b.evict('assets/data/content.json');
+      b.evict('assets/data/content_en.json');
+      rethrow;
+    }
   }
 
   static void overlay(Map<String, dynamic> j, Map<String, dynamic> en) {
