@@ -767,11 +767,10 @@ void showWalkSheet(BuildContext context, {bool run = false}) {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () {
-                      Store.I.addWorkout(
-                        Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, [], km: own ?? 0),
-                      );
+                      final w = Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, [], km: own ?? 0);
+                      Store.I.addWorkout(w);
                       Navigator.pop(c);
-                      toast(context, 'Записано');
+                      undo(context, 'Записано', () => Store.I.deleteWorkout(w));
                     },
                     child: const Text('Записать'),
                   ),

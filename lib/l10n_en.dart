@@ -765,6 +765,8 @@ const en = <String, String>{
   'Здесь появятся тренировки и результаты тестов.': 'Workouts and test results will appear here.',
   'К тренировке на сегодня': 'Go to today\'s workout',
   'Открыть настройки': 'Open settings',
+  'Пропустить тест?': 'Skip this test?',
+  'Введённые ответы не сохранятся. Уже сохранённые тесты останутся.': 'The entered answers will not be saved. Tests you already saved will stay.',
 };
 
 const enPlural = <String, (String, String)>{

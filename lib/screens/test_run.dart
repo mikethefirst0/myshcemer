@@ -71,6 +71,21 @@ class _TestRunState extends State<TestRun> {
     if (ok && mounted) nav.pop();
   }
 
+  Future<void> _skip() async {
+    if (!_dirty) {
+      _next();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Пропустить тест?',
+      'Введённые ответы не сохранятся. Уже сохранённые тесты останутся.',
+      'Пропустить',
+      danger: true,
+    );
+    if (ok && mounted) _next();
+  }
+
   Widget _measure(String? side, double? v, ValueChanged<double?> f) => _Measure(
     key: ValueKey('$_i$side'),
     t: t,
@@ -91,7 +106,7 @@ class _TestRunState extends State<TestRun> {
       title: widget.queue.length == 1 ? 'Тест' : 'Тест ${_i + 1} из ${widget.queue.length}',
       actions: [
         if (widget.queue.length > 1)
-          TextButton(onPressed: _busy.isNotEmpty ? null : _next, child: const Text('Пропустить')),
+          TextButton(onPressed: _busy.isNotEmpty ? null : _skip, child: const Text('Пропустить')),
       ],
       bottom: widget.queue.length == 1 ? null : Segments(widget.queue.length, _i),
       stage: AnimView(t.anim, label: t.name, height: context.wide ? 360 : 290),

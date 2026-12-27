@@ -107,6 +107,40 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
+  testWidgets('тест: пропуск с введённым ответом просит подтверждения', (t) async {
+    await boot(t);
+    await openShortTest(t);
+
+    await scrollTo(t, find.text('Было больно'));
+    await t.tap(find.text('Было больно'));
+    await settle(t);
+
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Пропустить тест?'), findsOneWidget);
+    expect(find.text('Введённые ответы не сохранятся. Уже сохранённые тесты останутся.'), findsOneWidget);
+
+    await t.tap(find.text('Отмена'));
+    await settle(t);
+    expect(find.text('Пропустить тест?'), findsNothing);
+    expect(find.text('Тест 1 из 7'), findsOneWidget);
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Тест 2 из 7'), findsOneWidget);
+    expect(Store.I.tests, isEmpty);
+    await scrollTo(t, find.text('Было больно'));
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+
+    await t.tap(find.widgetWithText(TextButton, 'Пропустить'));
+    await settle(t);
+    expect(find.text('Пропустить тест?'), findsNothing);
+    expect(find.text('Тест 3 из 7'), findsOneWidget);
+  });
+
   testWidgets('выбор упражнений просит подтверждения только при выборе', (t) async {
     await boot(t);
     Store.I.addRoutine('Черновик', []);

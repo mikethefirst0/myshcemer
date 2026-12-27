@@ -432,6 +432,11 @@ void main() {
       expect(s.workouts.last.km, 6);
       expect(s.workouts.last.title, jog);
       expect(longestRun(s.workouts, DateTime.now().add(const Duration(seconds: 1))), 6);
+      expect(find.text('Записано'), findsOneWidget);
+      await t.tap(find.text('Вернуть'));
+      await settle(t);
+      expect(s.workouts.length, 1);
+      expect(s.workouts.single.km, 5);
     });
 
     testWidgets('бегуну: карточка дистанции появляется после первой пробежки', (t) async {
