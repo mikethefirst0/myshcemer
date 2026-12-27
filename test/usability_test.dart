@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:opora/data/content.dart';
 import 'package:opora/l10n.dart';
 import 'package:opora/logic/models.dart';
+import 'package:opora/logic/planner.dart';
 import 'package:opora/logic/store.dart';
 import 'package:opora/main.dart';
 import 'package:opora/palette.dart';
+import 'package:opora/screens/player.dart';
 import 'package:opora/screens/test_run.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,41 @@ Future<void> settle(WidgetTester t) async {
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 120));
   }
+}
+
+class _EmptyPlanStore extends Store {
+  _EmptyPlanStore(super.c);
+
+  @override
+  Planner get planner => _EmptyPlanner(
+    c,
+    profile,
+    state,
+    progress,
+    swaps,
+    focus,
+    pinned,
+    pain: {for (final e in pain.entries) e.key: e.value.state},
+  );
+}
+
+class _EmptyPlanner extends Planner {
+  _EmptyPlanner(
+    super.c,
+    super.p,
+    super.state,
+    super.progress,
+    super.swaps,
+    super.focus,
+    super.pinned, {
+    super.pain,
+  });
+
+  @override
+  List<PlanItem> session(int week, int index) => const [];
+
+  @override
+  List<PlanItem> quick(String ctx, int minutes, int seed, {int sets = 1}) => const [];
 }
 
 void main() {
@@ -37,9 +74,9 @@ void main() {
     addTearDown(t.platformDispatcher.clearAllTestValues);
   }
 
-  Future<void> boot(WidgetTester t, {bool onboarded = true}) async {
+  Future<void> boot(WidgetTester t, {bool onboarded = true, Store? store}) async {
     size(t, 360, 740);
-    Store.I = Store(Content.I);
+    Store.I = store ?? Store(Content.I);
     await Store.I.load();
     Store.I.onboarded = onboarded;
     await t.pumpWidget(const OporaApp());
@@ -234,5 +271,49 @@ void main() {
     await settle(t);
     expect(tab(t), 0);
     expect(find.text('Проверьте мышцы'), findsOneWidget);
+  });
+
+  testWidgets('сегодня без упражнений не начинает тренировку и ведёт к настройкам', (t) async {
+    await boot(t, store: _EmptyPlanStore(Content.I));
+    final start = find.widgetWithText(FilledButton, 'Начать тренировку');
+    expect(start, findsOneWidget);
+    expect(t.widget<FilledButton>(start).onPressed, isNull);
+    await t.tap(start, warnIfMissed: false);
+    await settle(t);
+    expect(find.byType(Player), findsNothing);
+
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    final open = find.widgetWithText(TextButton, 'Открыть настройки');
+    await t.scrollUntilVisible(open, 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, 160));
+    await settle(t);
+    await t.tap(open.hitTestable());
+    await settle(t);
+    expect(find.text('Инвентарь и ограничения'), findsOneWidget);
+  });
+
+  testWidgets('короткая подборка без упражнений ведёт к настройкам', (t) async {
+    await boot(t, store: _EmptyPlanStore(Content.I));
+    final vertical = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    final tile = find.text('За рабочим столом');
+    await t.scrollUntilVisible(tile, 200, scrollable: vertical);
+    await t.drag(vertical, const Offset(0, -160));
+    await settle(t);
+    await t.tap(tile.hitTestable());
+    await settle(t);
+
+    expect(find.text('По вашим ограничениям ничего не нашлось.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Начать'), findsNothing);
+    final open = find.widgetWithText(TextButton, 'Открыть настройки');
+    expect(open, findsOneWidget);
+    await t.scrollUntilVisible(open, 200, scrollable: vertical);
+    await settle(t);
+    await t.tap(open.hitTestable());
+    await settle(t);
+    expect(find.text('Инвентарь и ограничения'), findsOneWidget);
   });
 }

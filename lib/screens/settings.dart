@@ -15,6 +15,11 @@ import '../widgets/motion.dart';
 import 'onboarding.dart';
 import 'reminders.dart';
 
+/// Открывает раздел «Инвентарь и ограничения» из пустого состояния плана.
+Future<void> openGearSettings(BuildContext c) async {
+  await go<void>(c, const _Edit(true));
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
   @override

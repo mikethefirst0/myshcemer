@@ -44,6 +44,7 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Store.I;
     final items = s.todaySession;
+    final canStart = items.isNotEmpty && !s.redFlags;
     final weak = s.planner.weak;
     final ph = phaseOf(s.week);
     final sec = items.fold(0, (a, i) => a + i.seconds);
@@ -69,11 +70,11 @@ class TodayScreen extends StatelessWidget {
         ],
         button: s.doneToday
             ? OutlinedButton(
-                onPressed: s.redFlags ? null : () => _start(context, items),
+                onPressed: canStart ? () => _start(context, items) : null,
                 child: const Text('Сделать ещё одну'),
               )
             : FilledButton.icon(
-                onPressed: s.redFlags ? null : () => _start(context, items),
+                onPressed: canStart ? () => _start(context, items) : null,
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Начать тренировку'),
               ),
@@ -118,11 +119,8 @@ class TodayScreen extends StatelessWidget {
           child: Column(
             children: [
               if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.',
-                  ),
+                const _EmptyPlan(
+                  'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.',
                 ),
               for (final i in items) PlanRow(i),
             ],
@@ -203,6 +201,7 @@ class TodayScreen extends StatelessWidget {
   }
 
   static void _start(BuildContext c, List<PlanItem> items) {
+    if (items.isEmpty) return;
     startGuarded(
       c,
       () => go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program')),
@@ -337,9 +336,8 @@ class _HeroState extends State<_Hero> {
                 ],
               ),
             ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 18), child: widget.button),
-          ] else
-            const SizedBox(height: 20),
+          ],
+          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 18), child: widget.button),
         ],
       ),
     );
@@ -508,6 +506,28 @@ class CheckButtons extends StatelessWidget {
   }
 }
 
+class _EmptyPlan extends StatelessWidget {
+  final String text;
+  const _EmptyPlan(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: () => openGearSettings(context),
+          icon: const Icon(Icons.tune),
+          label: const Text('Открыть настройки'),
+        ),
+      ],
+    ),
+  );
+}
+
 class PlanRow extends StatelessWidget {
   final PlanItem i;
   const PlanRow(this.i, {super.key});
@@ -568,7 +588,12 @@ class _QuickScreenState extends State<QuickScreen> {
           'В напоминаниях сейчас ${Store.I.breaks.every} мин.';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.I,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
     final items = Store.I.planner.quick(widget.ctx, _m, _seed);
     return StagePage(
       title: widget.name,
@@ -629,7 +654,7 @@ class _QuickScreenState extends State<QuickScreen> {
           child: Column(
             children: [
               if (items.isEmpty)
-                const Padding(padding: EdgeInsets.all(16), child: Text('По вашим ограничениям ничего не нашлось.')),
+                const _EmptyPlan('По вашим ограничениям ничего не нашлось.'),
               for (final i in items) PlanRow(i),
             ],
           ),
