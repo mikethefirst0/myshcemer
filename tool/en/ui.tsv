@@ -560,7 +560,7 @@
 Удалить все данные	Delete all data
 Вернёт приложение к началу	Returns the app to the start
 Удалить все данные?	Delete all data?
-Тесты, тренировки, комплексы и профиль исчезнут. Отменить нельзя.	Tests, workouts, routines and the profile will be gone. This cannot be undone.
+Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.	Tests, workouts, routines, the profile and Health Connect entries will be gone. This cannot be undone.
 Всё хранится на этом устройстве. Аккаунта, рекламы и сбора данных нет.	Everything is stored on this device. No account, no ads, no data collection.
 Открытые материалы	Open materials
 Рисунки дополнительных упражнений	Images for the extra exercises
@@ -725,7 +725,7 @@ ACSM (2026) советует нагружать крупные мышцы не �
 Не читает данные Health Connect: разрешения на чтение не запрашиваются.	It does not read Health Connect data: no read permissions are requested.
 Никуда не отправляет данные: у приложения нет сервера и аккаунта.	It does not send data anywhere: the app has no server and no account.
 Не передаёт в Health Connect тесты, дневник боли и профиль.	It does not pass tests, the pain diary or the profile to Health Connect.
-Удаление записи на экране «Прогресс» удаляет её и из Health Connect. Тренировки, сделанные до включения, не переносятся.	Deleting an entry on the Progress screen also deletes it from Health Connect. Workouts done before recording was turned on are not transferred.
+Удаление записи на экране «Прогресс» или в настройках удаляет её и из Health Connect. Тренировки, сделанные до включения, не переносятся.	Deleting an entry on the Progress screen or in settings also deletes it from Health Connect. Workouts done before recording was turned on are not transferred.
 Health Connect открыть не удалось	Could not open Health Connect
 Открыть Health Connect	Open Health Connect
 Язык этого приложения можно менять и в настройках телефона.	You can also change this app's language in the phone settings.

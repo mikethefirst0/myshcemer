@@ -205,4 +205,47 @@ void main() {
     expect(plural(22, 'тест', 'теста', 'тестов'), '22 теста');
     expect(plural(11, 'тест', 'теста', 'тестов'), '11 тестов');
   });
+
+  group('загрузка сохранённых данных', () {
+    test('обрезанный файл не меняет состояние и сохраняется отдельно', () async {
+      const raw = '{"v":1,"profile":';
+      SharedPreferences.setMockInitialValues({'opora_v1': raw});
+      final s = store()..onboarded = true;
+      final before = jsonEncode(s.toJson());
+      await s.load();
+      expect(s.saveFailed, isFalse);
+      expect(jsonEncode(s.toJson()), before);
+      expect((await SharedPreferences.getInstance()).getString('opora_v1_unreadable'), raw);
+    });
+
+    test('файл без обязательного поля не загружается частично и не теряется', () async {
+      final a = store()..onboarded = true;
+      a.addWorkout(Workout(DateTime.now(), 'Тест', 'program', 900, 80, []));
+      final raw = jsonEncode(a.toJson()..remove('tests'));
+      SharedPreferences.setMockInitialValues({'opora_v1': raw});
+      final s = store();
+      final before = jsonEncode(s.toJson());
+      await s.load();
+      expect(s.onboarded, isFalse);
+      expect(s.workouts, isEmpty);
+      expect(jsonEncode(s.toJson()), before);
+      final sp = await SharedPreferences.getInstance();
+      expect(sp.getString('opora_v1_unreadable'), raw);
+      s.changed();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(sp.getString('opora_v1_unreadable'), raw);
+      expect(sp.getString('opora_v1'), isNot(raw));
+      expect(jsonDecode(sp.getString('opora_v1')!), isA<Map<String, dynamic>>());
+    });
+
+    test('не объект в файле даёт пустое состояние', () async {
+      const raw = '[]';
+      SharedPreferences.setMockInitialValues({'opora_v1': raw});
+      final s = store();
+      final before = jsonEncode(s.toJson());
+      await s.load();
+      expect(jsonEncode(s.toJson()), before);
+      expect((await SharedPreferences.getInstance()).getString('opora_v1_unreadable'), raw);
+    });
+  });
 }

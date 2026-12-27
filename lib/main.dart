@@ -77,6 +77,7 @@ void _sync() {
 }
 
 final _nav = GlobalKey<NavigatorState>();
+final _shell = GlobalKey<ShellState>();
 
 String? _sent;
 void _remind() {
@@ -87,6 +88,15 @@ void _remind() {
 /// Переход из уведомления, виджета или быстрого действия значка.
 void openLink(String id) {
   if (!Store.I.onboarded) return;
+  // Виджет на рабочем столе и напоминание о проверке открывают вкладку «Сегодня».
+  if (id == '@today' || id == '@test') {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nav.currentState?.popUntil((r) => r.isFirst);
+      _shell.currentState?.tab(0);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+    return;
+  }
   // Быстрые действия значка: отметка боли и запись пробежки открываются листом поверх текущего экрана.
   if (id == '@pain' || id == '@run') {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -137,7 +147,7 @@ class OporaApp extends StatelessWidget {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       },
-      home: Store.I.onboarded ? const Shell() : const Onboarding(),
+      home: Store.I.onboarded ? Shell(key: _shell) : const Onboarding(),
     );
   }
 }

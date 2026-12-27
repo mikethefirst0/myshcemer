@@ -1,0 +1,127 @@
+package dev.like007.opora
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+private val msk: TimeZone = TimeZone.getTimeZone("Europe/Moscow")
+private val berlin: TimeZone = TimeZone.getTimeZone("Europe/Berlin")
+
+private fun at(tz: TimeZone, y: Int, mo: Int, d: Int, h: Int, mi: Int): Long =
+    Calendar.getInstance(tz).apply {
+        clear()
+        set(y, mo - 1, d, h, mi, 0)
+    }.timeInMillis
+
+private fun weekly(id: String, minute: Int, days: Set<Int>) =
+    ReminderSlot(id = id, minuteOfDay = minute, days = days)
+
+class ReminderMathTest {
+    @Test
+    fun `weekly reminder later today`() {
+        val s = weekly("r", 19 * 60, setOf(1, 3, 5))
+        val now = at(msk, 2026, 3, 2, 18, 0)
+        assertEquals(at(msk, 2026, 3, 2, 19, 0), ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `exact time is not in the future`() {
+        val s = weekly("r", 19 * 60, setOf(1, 3, 5))
+        val now = at(msk, 2026, 3, 2, 19, 0)
+        assertEquals(at(msk, 2026, 3, 4, 19, 0), ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `week wraps from sunday to monday`() {
+        val s = weekly("r", 8 * 60, setOf(1))
+        val now = at(msk, 2026, 3, 8, 9, 0)
+        assertEquals(at(msk, 2026, 3, 9, 8, 0), ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `one-off in the future`() {
+        val s = ReminderSlot("r", 10 * 60, on = "2026-3-10")
+        val now = at(msk, 2026, 3, 9, 12, 0)
+        assertEquals(at(msk, 2026, 3, 10, 10, 0), ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `one-off in the past returns nothing`() {
+        val s = ReminderSlot("r", 10 * 60, on = "2026-3-1")
+        val now = at(msk, 2026, 3, 2, 9, 0)
+        assertNull(ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `earliest slot wins`() {
+        val a = weekly("a", 21 * 60, setOf(1, 2, 3, 4, 5, 6, 7))
+        val b = weekly("b", 8 * 60, setOf(3))
+        // Вторник 22:00: у «a» ближайший срок среда 21:00, у «b» — среда 8:00, побеждает «b».
+        val now = at(msk, 2026, 3, 3, 22, 0)
+        assertEquals(at(msk, 2026, 3, 4, 8, 0), ReminderMath.nextAt(listOf(a, b), now, msk))
+    }
+
+    @Test
+    fun `empty days never match and empty list has no next`() {
+        val s = weekly("r", 600, emptySet())
+        val now = at(msk, 2026, 3, 2, 18, 0)
+        assertNull(ReminderMath.nextAt(listOf(s), now, msk))
+        assertNull(ReminderMath.nextAt(emptyList(), now, msk))
+    }
+
+    @Test
+    fun `dst keeps local time`() {
+        val s = weekly("r", 8 * 60, setOf(1, 2, 3, 4, 5, 6, 7))
+        val now = at(berlin, 2026, 3, 28, 9, 0)
+        val next = ReminderMath.nextAt(listOf(s), now, berlin)
+        assertEquals(at(berlin, 2026, 3, 29, 8, 0), next)
+        val local = Calendar.getInstance(berlin).apply { timeInMillis = next!! }
+        assertEquals(8, local.get(Calendar.HOUR_OF_DAY))
+    }
+
+    @Test
+    fun `fires checks minute, day and done`() {
+        val base = at(msk, 2026, 3, 2, 19, 0)
+        val now = base + 60_000
+        val s = weekly("r", 19 * 60, setOf(1))
+        assertTrue(ReminderMath.fires(s, base, now, msk))
+        assertFalse(ReminderMath.fires(weekly("r", 18 * 60, setOf(1)), base, now, msk))
+        assertFalse(ReminderMath.fires(weekly("r", 19 * 60, setOf(2)), base, now, msk))
+        assertFalse(ReminderMath.fires(s.copy(done = "2026-3-2"), base, now, msk))
+        assertTrue(ReminderMath.fires(s.copy(done = "2026-3-1"), base, now, msk))
+    }
+
+    @Test
+    fun `fires checks staleness and quiet period`() {
+        val base = at(msk, 2026, 3, 2, 19, 0)
+        val s = weekly("r", 19 * 60, setOf(1)).copy(everyMin = 45)
+        assertTrue(ReminderMath.fires(s, base, base + 45 * 60_000, msk))
+        assertFalse(ReminderMath.fires(s, base, base + 46 * 60_000, msk))
+        assertTrue(ReminderMath.fires(s.copy(everyMin = 0), base, base + 10 * 3600_000, msk))
+        assertFalse(ReminderMath.fires(s.copy(everyMin = 0, quietUntil = base + 1), base, base, msk))
+        assertTrue(ReminderMath.fires(s.copy(everyMin = 0, quietUntil = base), base, base, msk))
+    }
+
+    @Test
+    fun `fires one-off only on its date`() {
+        val s = ReminderSlot("r", 10 * 60, on = "2026-3-10")
+        val at10 = at(msk, 2026, 3, 10, 10, 0)
+        assertTrue(ReminderMath.fires(s, at10, at10, msk))
+        val at11 = at(msk, 2026, 3, 11, 10, 0)
+        assertFalse(ReminderMath.fires(s, at11, at11, msk))
+        val otherMinute = at(msk, 2026, 3, 10, 10, 1)
+        assertFalse(ReminderMath.fires(s, otherMinute, otherMinute, msk))
+    }
+
+    @Test
+    fun `weekday numbers match Dart`() {
+        val monday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 2, 12, 0) }
+        val sunday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 8, 12, 0) }
+        assertEquals(1, ReminderMath.weekday(monday))
+        assertEquals(7, ReminderMath.weekday(sunday))
+    }
+}

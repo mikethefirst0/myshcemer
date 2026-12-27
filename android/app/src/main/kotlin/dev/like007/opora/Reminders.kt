@@ -10,7 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import org.json.JSONArray
-import java.util.Calendar
+import org.json.JSONObject
 
 /** Срабатывание будильника, перезагрузка, обновление приложения, смена времени: везде пересчёт. */
 class ReminderReceiver : BroadcastReceiver() {
@@ -57,40 +57,23 @@ object Reminders {
         if (due in (now - LATE)..now) show(c, list, due)
     }
 
-    private fun weekday(t: Calendar) = (t.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
-
-    private fun has(days: JSONArray, d: Int) = (0 until days.length()).any { days.getInt(it) == d }
-
-    private fun next(list: JSONArray, now: Long): Long? {
-        var best: Long? = null
-        for (n in 0 until list.length()) {
-            val r = list.getJSONObject(n)
-            // on: разовое напоминание на дату «год-месяц-день», иначе по дням недели.
-            val on = r.optString("on")
-            for (shift in 0..if (on.isEmpty()) 7 else 0) {
-                val t = Calendar.getInstance().apply {
-                    timeInMillis = now
-                    if (on.isEmpty()) add(Calendar.DAY_OF_YEAR, shift)
-                    else on.split("-").let { set(it[0].toInt(), it[1].toInt() - 1, it[2].toInt()) }
-                    set(Calendar.HOUR_OF_DAY, r.getInt("t") / 60)
-                    set(Calendar.MINUTE, r.getInt("t") % 60)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val at = t.timeInMillis
-                if (at > now && (on.isNotEmpty() || has(r.getJSONArray("d"), weekday(t)))) {
-                    if (best == null || at < best) best = at
-                    break
-                }
-            }
-        }
-        return best
+    private fun slot(r: JSONObject): ReminderSlot {
+        val d = r.getJSONArray("d")
+        return ReminderSlot(
+            id = r.getString("id"),
+            minuteOfDay = r.getInt("t"),
+            days = (0 until d.length()).map { d.getInt(it) }.toSet(),
+            on = r.optString("on"),
+            everyMin = r.optInt("x"),
+            quietUntil = r.optLong("q"),
+            done = r.optString("done"),
+        )
     }
 
+    private fun next(list: JSONArray, now: Long): Long? =
+        ReminderMath.nextAt((0 until list.length()).map { slot(list.getJSONObject(it)) }, now)
+
     private fun show(c: Context, list: JSONArray, at: Long) {
-        val t = Calendar.getInstance().apply { timeInMillis = at }
-        val minute = t.get(Calendar.HOUR_OF_DAY) * 60 + t.get(Calendar.MINUTE)
-        val today = "${t.get(Calendar.YEAR)}-${t.get(Calendar.MONTH) + 1}-${t.get(Calendar.DAY_OF_MONTH)}"
         val nm = c.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -100,15 +83,14 @@ object Reminders {
                 NotificationChannel(BREAKS, c.getString(R.string.channel_breaks), NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+        // now читается один раз на вызов, а не на каждый пункт: на поведение это не влияет.
+        val now = System.currentTimeMillis()
         for (n in 0 until list.length()) {
             val r = list.getJSONObject(n)
-            val on = r.optString("on")
-            val day = if (on.isEmpty()) has(r.getJSONArray("d"), weekday(t)) else on == today
-            if (r.getInt("t") != minute || !day || r.optString("done") == today) continue
-            // x: через сколько минут напоминание теряет смысл. q: до этого момента молчать, человек только что двигался.
-            val x = r.optLong("x") * 60_000
-            if (x > 0 && System.currentTimeMillis() - at > x || r.optLong("q") > at) continue
-            val id = r.getString("id")
+            val s = slot(r)
+            if (!ReminderMath.fires(s, at, now)) continue
+            val id = s.id
+            val x = s.everyMin * 60_000L
             val channel = if (id == "@desk") BREAKS else CHANNEL
             val open = Intent(c, HostActivity::class.java)
                 .setAction("open:$id")

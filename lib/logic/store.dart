@@ -18,6 +18,7 @@ export '../l10n.dart' show plural, ruDate, tr;
 
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
+  static const _unreadableKey = 'opora_v1_unreadable';
   static late Store I;
   Content c;
   Store(this.c);
@@ -69,10 +70,22 @@ class Store extends ChangeNotifier {
   Future<void> load() async {
     try {
       _sp = await SharedPreferences.getInstance();
-      final s = _sp!.getString(_key);
-      if (s != null) _read(jsonDecode(s));
     } catch (_) {
       saveFailed = true;
+      return;
+    }
+    final s = _sp!.getString(_key);
+    if (s == null) return;
+    final current = toJson();
+    try {
+      final j = jsonDecode(s);
+      if (j is! Map<String, dynamic>) throw const FormatException('stored data is not an object');
+      _read(j);
+    } catch (_) {
+      _read(current);
+      try {
+        await _sp!.setString(_unreadableKey, s);
+      } catch (_) {}
     }
   }
 
@@ -161,6 +174,14 @@ class Store extends ChangeNotifier {
   }
 
   void reset() {
+    if (health) {
+      for (final w in workouts) {
+        onWorkout?.call(w, false);
+      }
+    }
+    health = false;
+    breaks = Breaks();
+    retest = false;
     profile = Profile();
     onboarded = false;
     start = null;
@@ -225,7 +246,10 @@ class Store extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {
-      saveFailed = true;
+      if (!saveFailed) {
+        saveFailed = true;
+        notifyListeners();
+      }
     }
   }
 
