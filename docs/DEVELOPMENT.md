@@ -79,7 +79,7 @@ Content strings (exercises, muscles, articles, library) use `tool/l10n_content.j
 
 ## Packaging and release
 
-The version is in `pubspec.yaml` (`version: 1.6.0+7`); pass the same version to the packaging scripts.
+The version is in `pubspec.yaml` (`version: 1.7.0+8`); pass the same version to the packaging scripts.
 
 - Linux: `flutter build linux --release`, then `packaging/linux.sh <version>` builds `.deb` and `.tar.gz` in `dist/`.
 - Windows: `flutter build windows --release`, then Inno Setup 6: `ISCC /DAppVersion=<version> packaging\windows.iss` produces `dist\Myshcemer-Windows.exe` (the release workflow bundles the Visual C++ runtime first).

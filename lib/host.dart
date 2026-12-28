@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'l10n.dart';
 
 /// Версия приложения. Совпадение с pubspec.yaml проверяет тест.
-const appVersion = '1.6.0';
+const appVersion = '1.7.0';
 
 /// Варианты названия. Ключ совпадает с именем псевдонима в AndroidManifest.
 const appNames = {'sys': '', 'ru': 'Мышцемер', 'myo': 'MyoScout', 'muscle': 'MuscleScout', 'strong': 'StrongSpot'};
