@@ -170,6 +170,51 @@ class _RemindersState extends State<RemindersScreen> with WidgetsBindingObserver
               'После записанной тренировки или прогулки ближайший перерыв пропускается.',
               style: context.tt.bodySmall,
             ),
+            const H('Тренировка дня'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PendingSwitchTile(
+                    title: Text('Напоминать о тренировке дня', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      !s.planRemind
+                          ? 'Каждый день в выбранное время'
+                          : s.redFlags
+                          ? 'Напоминания на паузе: отмечены красные флаги'
+                          : s.doneToday
+                          ? 'Сегодня уже сделано. Следующее напоминание завтра в ${clock(s.planTime)}'
+                          : s.todaySession.isEmpty
+                          ? 'Сегодня упражнений нет — проверьте ограничения'
+                          : 'Каждый день в ${clock(s.planTime)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    value: s.planRemind,
+                    onChanged: (v) async {
+                      if (v && !await _allowed(context)) return;
+                      set(() => s.planRemind = v);
+                    },
+                  ),
+                  if (s.planRemind)
+                    ListTile(
+                      title: Text('Время напоминания', style: context.tt.titleSmall),
+                      trailing: Text(clock(s.planTime), style: context.tt.titleMedium),
+                      onTap: () async {
+                        final m = await pickClock(context, s.planTime, 'Время напоминания');
+                        if (m == null) return;
+                        set(() => s.planTime = m);
+                      },
+                    ),
+                ],
+              ),
+            ),
+            Text(
+              'Напоминание не придёт, если тренировка дня уже сделана, включены красные флаги или на сегодня '
+              'нет упражнений по ограничениям. Пока есть незаконченная тренировка, напоминает она. Нажатие '
+              'откроет вкладку «Сегодня».',
+              style: context.tt.bodyMedium,
+            ),
             const H('Незаконченная тренировка'),
             Text(
               'Если уйти из приложения посреди занятия, через 30 минут придёт напоминание продолжить — '

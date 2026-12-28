@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MyoScout</string>
-    <string name="channel_routines">Routine reminders</string>
+    <string name="channel_routines">Workout reminders</string>
     <string name="channel_breaks">Sitting breaks</string>
     <string name="channel_active">Unfinished workout</string>
     <string name="widget_name">Workout of the day</string>

@@ -236,8 +236,8 @@ void openLink(String id) {
     }
     id = '@today';
   }
-  // Виджет на рабочем столе и напоминание о проверке открывают вкладку «Сегодня».
-  if (id == '@today' || id == '@test') {
+  // Виджет на рабочем столе, напоминание о проверке и о тренировке дня открывают вкладку «Сегодня».
+  if (id == '@today' || id == '@test' || id == '@plan') {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nav.currentState?.popUntil((r) => r.isFirst);
       shellKey.currentState?.tab(0);

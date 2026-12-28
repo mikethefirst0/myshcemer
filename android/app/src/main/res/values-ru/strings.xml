@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Мышцемер</string>
-    <string name="channel_routines">Напоминания о комплексах</string>
+    <string name="channel_routines">Напоминания о тренировках</string>
     <string name="channel_breaks">Перерывы от сидения</string>
     <string name="channel_active">Незаконченная тренировка</string>
     <string name="widget_name">Тренировка дня</string>

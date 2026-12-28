@@ -9,6 +9,7 @@ import '../ui.dart';
 
 import '../host.dart';
 import '../logic/models.dart';
+import '../logic/routines.dart';
 import '../logic/store.dart';
 import '../palette.dart';
 import '../widgets/common.dart';
@@ -182,9 +183,10 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: _row(
                   context,
-                  'Перерывы от сидения и проверка мышц',
+                  'Перерывы, тренировка дня и проверка мышц',
                   [
                     s.breaks.on ? 'Перерыв каждые ${s.breaks.every} мин' : 'Перерывы выключены',
+                    if (s.planRemind) 'тренировка дня в ${clock(s.planTime)}',
                     if (s.retest) 'повторная проверка',
                   ].join(', '),
                   () => go(context, const RemindersScreen()),

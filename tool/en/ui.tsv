@@ -551,7 +551,7 @@
 Три коротких перед концом и длинный в конце	Three short ones before the end and a long one at the end
 Без рук	Hands-free
 После запуска таймера стороны, отдых и подходы упражнения идут сами	After the timer starts, sides, rest and sets of the exercise run on their own
-Перерывы от сидения и проверка мышц	Breaks from sitting and muscle check
+Перерывы, тренировка дня и проверка мышц	Breaks, daily workout and muscle check
 Перерыв каждые {0} мин	A break every {0} min
 Перерывы выключены	Breaks are off
 повторная проверка	re-check reminder
@@ -834,3 +834,14 @@ Health Connect открыть не удалось	Could not open Health Connect
 Из-за боли оставшиеся упражнения на эту зону полегче: на подход меньше	Because of pain, the remaining exercises for this area are easier: one set fewer
 Сделано {0} из {1}. Вернитесь и продолжите занятие	Done {0} of {1}. Come back and continue the workout
 Если уйти из приложения посреди занятия, через 30 минут придёт напоминание продолжить — пока занятие можно возобновить (6 часов после последней отметки). С 22:00 до 8:00 напоминание ждёт утра. Нажатие на него сразу откроет тренировку с того же места.	If you leave the app during a workout, in 30 minutes a reminder will offer to continue while the workout can still be resumed (6 hours after the last mark). Between 22:00 and 8:00 the reminder waits until morning. Tap it to reopen the workout at the same place.
+Пора тренироваться	Time to work out
+Тренировка дня: {0} мин, {1}	Workout of the day: {0} min, {1}
+Напоминать о тренировке дня	Daily workout reminder
+Каждый день в выбранное время	Every day at a time you choose
+Напоминания на паузе: отмечены красные флаги	Reminders are paused: red flags are set
+Сегодня уже сделано. Следующее напоминание завтра в {0}	Already done today. Next reminder tomorrow at {0}
+Сегодня упражнений нет — проверьте ограничения	No exercises today — check your restrictions
+Каждый день в {0}	Every day at {0}
+Время напоминания	Reminder time
+Напоминание не придёт, если тренировка дня уже сделана, включены красные флаги или на сегодня нет упражнений по ограничениям. Пока есть незаконченная тренировка, напоминает она. Нажатие откроет вкладку «Сегодня».	There is no reminder if the workout of the day is already done, red flags are set, or no exercises fit today's restrictions. While an unfinished workout exists, it reminds instead. Tap to open the Today tab.
+тренировка дня в {0}	daily workout at {0}

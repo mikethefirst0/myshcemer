@@ -31,6 +31,9 @@ const nameLoadingText = 'Меняем название…';
 /// Failure of changing the launcher label for the chosen app name.
 const nameErrorText = 'Не удалось сменить название. Подпись под иконкой осталась прежней.';
 
+/// Default time of the daily workout reminder, minutes from midnight (18:00).
+const defaultPlanTime = 18 * 60;
+
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
   static const _unreadableKey = 'opora_v1_unreadable';
@@ -62,6 +65,12 @@ class Store extends ChangeNotifier {
 
   /// Напоминать о повторной проверке через четыре недели.
   bool retest = false;
+
+  /// Напоминать о тренировке дня в [planTime].
+  bool planRemind = false;
+
+  /// Время напоминания о тренировке дня, минуты от полуночи. По умолчанию 18:00.
+  int planTime = defaultPlanTime;
 
   /// Цвет обоев, живёт до перезапуска.
   Color? wall;
@@ -174,6 +183,8 @@ class Store extends ChangeNotifier {
     'chain': chain,
     'breaks': breaks.toJson(),
     'retest': retest,
+    'planRemind': planRemind,
+    'planTime': planTime,
     'health': health,
     'lang': langPref,
     'langSync': langSync,
@@ -202,6 +213,9 @@ class Store extends ChangeNotifier {
     chain = j['chain'] ?? true;
     breaks = Breaks.fromJson(j['breaks']);
     retest = j['retest'] ?? false;
+    planRemind = j['planRemind'] ?? false;
+    final pt = j['planTime'];
+    planTime = pt is int && pt >= 0 && pt < 1440 ? pt : defaultPlanTime;
     health = j['health'] ?? false;
     healthFailed = false;
     langPref = j['lang'] ?? 'sys';
@@ -280,6 +294,8 @@ class Store extends ChangeNotifier {
     healthFailed = false;
     breaks = Breaks();
     retest = false;
+    planRemind = false;
+    planTime = defaultPlanTime;
     profile = Profile();
     onboarded = false;
     redFlags = false;
@@ -759,6 +775,10 @@ class Store extends ChangeNotifier {
     final quiet = workouts.isEmpty
         ? 0
         : workouts.map((w) => w.date.millisecondsSinceEpoch).reduce(math.max) + breaks.every * 60000;
+    // Daily workout reminder: skipped during red flags, while a draft exists and when no exercises fit.
+    final planDone = workouts.any((w) => counts(w) && day(w.date) == day(t));
+    final planItems = planRemind && !redFlags && a == null ? p.session(weekAt(t), programCount) : const <PlanItem>[];
+    final planSec = planItems.fold(0, (sum, i) => sum + i.seconds);
     return [
       if (breaks.on && breaks.days.isNotEmpty)
         for (final m in breaks.slots)
@@ -771,6 +791,19 @@ class Store extends ChangeNotifier {
             'x': breaks.every,
             if (quiet > t.millisecondsSinceEpoch) 'q': quiet,
           },
+      // Today's workout is done: the slot stays for the next days and skips only this date via `done`.
+      if (planItems.isNotEmpty)
+        {
+          'id': '@plan',
+          'n': tr('Пора тренироваться'),
+          's': tr(
+            'Тренировка дня: ${(planSec / 60).round()} мин, '
+            '${plural(planItems.length, 'упражнение', 'упражнения', 'упражнений')}',
+          ),
+          't': planTime,
+          'd': const <int>[1, 2, 3, 4, 5, 6, 7],
+          if (planDone) 'done': '${t.year}-${t.month}-${t.day}',
+        },
       if (retest && rd != null && rd.add(const Duration(hours: 10)).isAfter(t))
         {
           'id': '@test',
