@@ -66,6 +66,10 @@ class Host {
     }
   }
 
+  /// Downloads an update APK and opens the system installer.
+  /// Returns started, permission, failed, busy, or missing.
+  static Future<String> installUpdate(String url) async => await _call<String>('updateInstall', url) ?? 'failed';
+
   /// Передаёт системе расписание напоминаний.
   static Future<void> remind(String json) async {
     if (!android) return;

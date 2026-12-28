@@ -14,6 +14,7 @@ import '../logic/store.dart';
 import '../palette.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/update.dart';
 import 'onboarding.dart';
 import 'reminders.dart';
 
@@ -293,6 +294,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             Text('Всё хранится на этом устройстве. Аккаунта, рекламы и сбора данных нет.', style: context.tt.bodySmall),
+            const UpdateSettingsSection(),
             const H('Открытые материалы'),
             for (final (t, d, u) in const [
               (

@@ -845,3 +845,28 @@ Health Connect открыть не удалось	Could not open Health Connect
 Время напоминания	Reminder time
 Напоминание не придёт, если тренировка дня уже сделана, включены красные флаги или на сегодня нет упражнений по ограничениям. Пока есть незаконченная тренировка, напоминает она. Нажатие откроет вкладку «Сегодня».	There is no reminder if the workout of the day is already done, red flags are set, or no exercises fit today's restrictions. While an unfinished workout exists, it reminds instead. Tap to open the Today tab.
 тренировка дня в {0}	daily workout at {0}
+Приложение скачает APK и откроет системный установщик. Установите новую версию поверх текущей — данные и настройки сохранятся.	The app will download the APK and open the system installer. Install the new version over the current one — your data and settings will be kept.
+Откроется загрузка установщика. Запустите его и установите новую версию поверх текущей — данные и настройки сохранятся.	The installer download will open. Run it and install the new version over the current one — your data and settings will be kept.
+Откроется загрузка пакета .deb. Установите новую версию поверх текущей — данные и настройки сохранятся. Для других систем скачайте архив на странице релиза.	The .deb download will open. Install the new version over the current one — your data and settings will be kept. For other systems, download the archive from the release page.
+Откроется загрузка образа .dmg. Установите новую версию поверх текущей — данные и настройки сохранятся.	The .dmg download will open. Install the new version over the current one — your data and settings will be kept.
+Откроется страница релиза. На iPhone приложение ставят из файла через AltStore или Sideloadly. Данные и настройки сохранятся.	The release page will open. On iPhone, the app is installed from the file via AltStore or Sideloadly. Your data and settings will be kept.
+Веб-версия обновляется при перезагрузке страницы. На странице релиза можно скачать приложения для телефона и компьютера.	The web version updates when the page is reloaded. The release page also offers apps for phone and computer.
+Доступно обновление {0}	Update {0} is available
+Скрыть	Hide
+Установите новую версию поверх текущей. Данные и настройки сохранятся.	Install the new version over the current one. Your data and settings will be kept.
+Обновить	Update
+Обновления	Updates
+Версия {0}	Version {0}
+Проверить обновления	Check for updates
+Проверить обновления на GitHub	Check for updates on GitHub
+Проверяем обновления…	Checking for updates…
+Установлена последняя версия	You have the latest version
+Не удалось проверить обновления. Проверьте подключение к интернету.	Could not check for updates. Check your internet connection.
+Разрешите установку и вернитесь в приложение	Allow installation and return to the app
+Доступно обновление	Update available
+Текущая версия: {0}	Current version: {0}
+Не удалось скачать обновление. Проверьте подключение к интернету.	Could not download the update. Check your internet connection.
+Открыть на GitHub	Open on GitHub
+Скачиваем…	Downloading…
+Скачать и установить	Download and install
+Скачать обновление	Download update

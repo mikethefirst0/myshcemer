@@ -93,6 +93,20 @@ class HostActivity : FlutterActivity() {
                     getSystemService(NotificationManager::class.java).areNotificationsEnabled()
                 )
                 "notifyOpen" -> result.success(openNotify())
+                "updateInstall" -> {
+                    val url = call.arguments as? String
+                    if (url == null) {
+                        result.success("failed")
+                    } else {
+                        Updater.download(this, url) { status ->
+                            if (status == "downloaded") {
+                                result.success(Updater.install(this))
+                            } else {
+                                result.success(status)
+                            }
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -174,6 +188,12 @@ class HostActivity : FlutterActivity() {
     override fun onDestroy() {
         Voice.release()
         super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // После разрешения «установка из неизвестных источников» продолжаем установку.
+        if (Updater.hasPending() && packageManager.canRequestPackageInstalls()) Updater.install(this)
     }
 
     override fun onStop() {

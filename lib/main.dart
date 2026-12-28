@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -11,6 +12,7 @@ import 'logic/active_reminder.dart';
 import 'logic/health.dart';
 import 'logic/models.dart';
 import 'logic/store.dart';
+import 'logic/updater.dart';
 import 'palette.dart';
 import 'screens/onboarding.dart';
 import 'screens/pain.dart';
@@ -23,11 +25,17 @@ import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/safety.dart';
 
+AppLifecycleListener? _updatesLife;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Внутри встроенного просмотра браузер запрещает менять адрес страницы.
   setUrlStrategy(null);
   runApp(const Bootstrap());
+  // Check GitHub in the background; returning to the app retries after six hours or after an error.
+  unawaited(UpdateCenter.I.checkIfStale());
+  _updatesLife?.dispose();
+  _updatesLife = AppLifecycleListener(onResume: () => unawaited(UpdateCenter.I.checkIfStale()));
 }
 
 /// Запуск приложения: загрузка, экран ошибки с повтором и сам интерфейс.

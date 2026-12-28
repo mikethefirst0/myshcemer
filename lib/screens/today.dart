@@ -15,6 +15,7 @@ import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/safety.dart';
+import '../widgets/update.dart';
 import 'exercise.dart';
 import 'pain.dart';
 import 'player.dart';
@@ -116,6 +117,7 @@ class TodayScreen extends StatelessWidget {
           ),
         if (Host.android && s.notifyBlocked && s.hasReminders) const NotifyBlockedBanner(),
         if (s.redFlags) const SafetyBanner(),
+        const UpdateBanner(),
         if (s.seen != appVersion) const _News(),
         // Карточку новинок и напоминание о копии не показываем одной стопкой.
         if (s.seen == appVersion && backup.due) _BackupReminder(backup),
