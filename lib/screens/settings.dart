@@ -188,7 +188,7 @@ class SettingsScreen extends StatelessWidget {
                   [
                     s.breaks.on ? 'Перерыв каждые ${s.breaks.every} мин' : 'Перерывы выключены',
                     if (s.planRemind) 'тренировка дня в ${clock(s.planTime)}',
-                    if (s.retest) 'повторная проверка',
+                    if (s.retest) 'повторная проверка в ${clock(s.retestTime)}',
                   ].join(', '),
                   () => go(context, const RemindersScreen()),
                 ),

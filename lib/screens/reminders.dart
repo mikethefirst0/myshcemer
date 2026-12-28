@@ -252,22 +252,44 @@ class _RemindersState extends State<RemindersScreen> with WidgetsBindingObserver
             const H('Проверка мышц'),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: PendingSwitchTile(
-                title: Text('Напомнить о повторной проверке', style: context.tt.titleSmall),
-                subtitle: Text(
-                  rd == null
-                      ? 'Через четыре недели после проверки, в 10:00'
-                      : s.retestDue
-                      ? 'Срок уже подошёл: проверка ждёт на экране «Сегодня»'
-                      : '${ruDate(rd)} в 10:00',
-                  style: context.tt.bodySmall,
-                ),
-                value: s.retest,
-                onChanged: (v) async {
-                  if (v && !await _allowed(context)) return;
-                  set(() => s.retest = v);
-                },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PendingSwitchTile(
+                    title: Text('Напомнить о повторной проверке', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      rd == null
+                          ? 'Через четыре недели после проверки, в ${clock(s.retestTime)}'
+                          : s.retestDue
+                          ? s.retest
+                                ? 'Срок уже подошёл: напоминание каждый день в ${clock(s.retestTime)}'
+                                : 'Срок уже подошёл: проверка ждёт на экране «Сегодня»'
+                          : '${ruDate(rd)} в ${clock(s.retestTime)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    value: s.retest,
+                    onChanged: (v) async {
+                      if (v && !await _allowed(context)) return;
+                      set(() => s.retest = v);
+                    },
+                  ),
+                  if (s.retest)
+                    ListTile(
+                      title: Text('Время напоминания о проверке', style: context.tt.titleSmall),
+                      trailing: Text(clock(s.retestTime), style: context.tt.titleMedium),
+                      onTap: () async {
+                        final m = await pickClock(context, s.retestTime, 'Время напоминания о проверке');
+                        if (m == null) return;
+                        set(() => s.retestTime = m);
+                      },
+                    ),
+                ],
               ),
+            ),
+            Text(
+              'Если проверка не пройдена вовремя, напоминание повторяется каждый день в выбранное время. '
+              'После новой короткой проверки оно переносится ещё на четыре недели вперёд.',
+              style: context.tt.bodyMedium,
             ),
             const H('Свои комплексы'),
             if (own.isEmpty)

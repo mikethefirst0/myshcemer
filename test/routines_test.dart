@@ -189,8 +189,12 @@ void main() {
       final day = DateTime.now().subtract(const Duration(days: 3));
       s.tests.add(TestResult(c.tests.values.firstWhere((t) => t.quick).id, day, 1, 1, false));
       final due = DateTime(day.year, day.month, day.day + 28);
-      expect(s.reminders.single, containsPair('on', '${due.year}-${due.month}-${due.day}'));
-      expect(s.reminders.single['id'], '@test');
+      final slot = s.reminders.single;
+      expect(slot['id'], '@test');
+      expect(slot, containsPair('from', '${due.year}-${due.month}-${due.day}'));
+      expect(slot['t'], defaultRetestTime);
+      expect(slot['d'], [1, 2, 3, 4, 5, 6, 7]);
+      expect(slot.containsKey('on'), isFalse);
       s.breaks
         ..on = true
         ..every = 90

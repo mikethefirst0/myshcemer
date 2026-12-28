@@ -70,6 +70,7 @@ object Reminders {
             minuteOfDay = r.getInt("t"),
             days = (0 until d.length()).map { d.getInt(it) }.toSet(),
             on = r.optString("on"),
+            from = r.optString("from"),
             everyMin = r.optInt("x"),
             quietUntil = r.optLong("q"),
             done = r.optString("done"),

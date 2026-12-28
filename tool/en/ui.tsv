@@ -426,9 +426,12 @@
 В опыте на 11 людях пять минут ходьбы каждые полчаса снижали сахар после еды и давление. Давление снижалось и при одной минуте раз в час.	In a trial with 11 people, five minutes of walking every half hour lowered post-meal blood sugar and blood pressure. Blood pressure also fell with one minute once an hour.
 Проверка мышц	Muscle check
 Напомнить о повторной проверке	Remind me about the re-check
-Через четыре недели после проверки, в 10:00	Four weeks after the check, at 10:00
+Через четыре недели после проверки, в {0}	Four weeks after the check, at {0}
 Срок уже подошёл: проверка ждёт на экране «Сегодня»	It is already due: the check is waiting on the Today screen
-{0} в 10:00	{0} at 10:00
+Срок уже подошёл: напоминание каждый день в {0}	It is already due: a reminder every day at {0}
+{0} в {1}	{0} at {1}
+Время напоминания о проверке	Re-check reminder time
+Если проверка не пройдена вовремя, напоминание повторяется каждый день в выбранное время. После новой короткой проверки оно переносится ещё на четыре недели вперёд.	If the check is not done on time, the reminder repeats every day at the chosen time. After a new short check it moves another four weeks ahead.
 Свои комплексы	Your routines
 Напоминание включается в самом комплексе: назначьте ему дни недели и время.	A reminder is turned on in the routine itself: give it weekdays and a time.
 Если напоминания не приходят, разрешите приложению автозапуск и снимите ограничения батареи в настройках телефона.	If reminders do not arrive, allow the app to autostart and remove battery restrictions in the phone settings.
@@ -554,7 +557,7 @@
 Перерывы, тренировка дня и проверка мышц	Breaks, daily workout and muscle check
 Перерыв каждые {0} мин	A break every {0} min
 Перерывы выключены	Breaks are off
-повторная проверка	re-check reminder
+повторная проверка в {0}	re-check reminder at {0}
 Название приложения	App name
 Как в системе ({0})	Same as system ({0})
 Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.	The label under the icon also changes once you minimize the app. The home screen may move the icon to another place.

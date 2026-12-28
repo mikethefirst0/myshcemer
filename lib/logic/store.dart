@@ -34,6 +34,9 @@ const nameErrorText = 'Не удалось сменить название. По
 /// Default time of the daily workout reminder, minutes from midnight (18:00).
 const defaultPlanTime = 18 * 60;
 
+/// Default time of the re-check reminder, minutes from midnight (10:00).
+const defaultRetestTime = 10 * 60;
+
 class Store extends ChangeNotifier {
   static const _key = 'opora_v1';
   static const _unreadableKey = 'opora_v1_unreadable';
@@ -63,8 +66,11 @@ class Store extends ChangeNotifier {
   bool voice = false, beeps = true, chain = true;
   Breaks breaks = Breaks();
 
-  /// Напоминать о повторной проверке через четыре недели.
+  /// Напоминать о повторной проверке через четыре недели и каждый день после срока.
   bool retest = false;
+
+  /// Время напоминания о повторной проверке, минуты от полуночи. По умолчанию 10:00.
+  int retestTime = defaultRetestTime;
 
   /// Напоминать о тренировке дня в [planTime].
   bool planRemind = false;
@@ -183,6 +189,7 @@ class Store extends ChangeNotifier {
     'chain': chain,
     'breaks': breaks.toJson(),
     'retest': retest,
+    'retestTime': retestTime,
     'planRemind': planRemind,
     'planTime': planTime,
     'health': health,
@@ -213,6 +220,8 @@ class Store extends ChangeNotifier {
     chain = j['chain'] ?? true;
     breaks = Breaks.fromJson(j['breaks']);
     retest = j['retest'] ?? false;
+    final rt = j['retestTime'];
+    retestTime = rt is int && rt >= 0 && rt < 1440 ? rt : defaultRetestTime;
     planRemind = j['planRemind'] ?? false;
     final pt = j['planTime'];
     planTime = pt is int && pt >= 0 && pt < 1440 ? pt : defaultPlanTime;
@@ -294,6 +303,7 @@ class Store extends ChangeNotifier {
     healthFailed = false;
     breaks = Breaks();
     retest = false;
+    retestTime = defaultRetestTime;
     planRemind = false;
     planTime = defaultPlanTime;
     profile = Profile();
@@ -804,14 +814,15 @@ class Store extends ChangeNotifier {
           'd': const <int>[1, 2, 3, 4, 5, 6, 7],
           if (planDone) 'done': '${t.year}-${t.month}-${t.day}',
         },
-      if (retest && rd != null && rd.add(const Duration(hours: 10)).isAfter(t))
+      // Re-check reminder repeats daily from the due date until a new short check moves the date.
+      if (retest && rd != null)
         {
           'id': '@test',
           'n': tr('Пора проверить мышцы'),
           's': tr('С прошлой проверки прошло четыре недели. План перестроится по новым результатам'),
-          't': 600,
-          'd': const <int>[],
-          'on': '${rd.year}-${rd.month}-${rd.day}',
+          't': retestTime,
+          'd': const <int>[1, 2, 3, 4, 5, 6, 7],
+          'from': '${rd.year}-${rd.month}-${rd.day}',
         },
       for (final r in routines)
         if (r.time != null && r.days.isNotEmpty && r.items.isNotEmpty)
