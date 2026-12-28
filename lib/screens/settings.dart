@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show PointMode;
 
@@ -8,12 +9,46 @@ import '../ui.dart';
 
 import '../host.dart';
 import '../logic/models.dart';
+import '../logic/routines.dart';
 import '../logic/store.dart';
 import '../palette.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/update.dart';
 import 'onboarding.dart';
 import 'reminders.dart';
+
+/// Открывает раздел «Инвентарь и ограничения» из пустого состояния плана.
+Future<void> openGearSettings(BuildContext c) async {
+  await go<void>(c, const _Edit(true));
+}
+
+/// Открывает Health Connect и объясняет, если система не дала это сделать.
+Future<void> openHealth(BuildContext c) async {
+  if (!await Host.healthOpen() && c.mounted) toast(c, 'Health Connect открыть не удалось');
+}
+
+/// Сохраняет файл копии и запоминает, когда сняты данные. Если файл сохранить не удалось,
+/// кладёт копию в буфер обмена. Используется в настройках и в напоминании на экране «Сегодня».
+Future<void> saveBackup(BuildContext context) async {
+  // at: когда сняты данные, а не когда закрылось окно выбора файла.
+  final at = DateTime.now();
+  final s = jsonEncode(Store.I.toJson());
+  final d = at.toIso8601String().substring(0, 10);
+  try {
+    final p = await FilePicker.saveFile(fileName: 'myshcemer-$d.json', bytes: Uint8List.fromList(utf8.encode(s)));
+    if (p == null) return;
+    Store.I.markCopied(at);
+    if (context.mounted) toast(context, 'Копия сохранена');
+  } catch (_) {
+    try {
+      await Clipboard.setData(ClipboardData(text: s));
+      if (context.mounted) toast(context, 'Файл сохранить не удалось. Копия в буфере обмена.');
+    } catch (_) {
+      if (context.mounted) toast(context, 'Сохранить копию не удалось.');
+    }
+  }
+}
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -24,6 +59,9 @@ class SettingsScreen extends StatelessWidget {
       listenable: Store.I,
       builder: (context, _) {
         final s = Store.I;
+        final now = DateTime.now();
+        // Отметка из будущего (часы перевели назад) не считается последней копией.
+        final copied = s.copied != null && !s.copied!.isAfter(now) ? s.copied : null;
         return PageBody(
           children: [
             AppCard(
@@ -112,6 +150,26 @@ class SettingsScreen extends StatelessWidget {
                       s.health,
                       (v) => _health(context, v),
                     ),
+                    if (s.health && s.healthFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Не удалось обновить Health Connect. Проверьте разрешение.',
+                              style: context.tt.bodySmall?.copyWith(color: context.cs.error),
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () => openHealth(context),
+                                child: const Text('Открыть Health Connect'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     _row(
                       context,
                       'Что записывается',
@@ -126,10 +184,11 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: _row(
                   context,
-                  'Перерывы от сидения и проверка мышц',
+                  'Перерывы, тренировка дня и проверка мышц',
                   [
                     s.breaks.on ? 'Перерыв каждые ${s.breaks.every} мин' : 'Перерывы выключены',
-                    if (s.retest) 'повторная проверка',
+                    if (s.planRemind) 'тренировка дня в ${clock(s.planTime)}',
+                    if (s.retest) 'повторная проверка в ${clock(s.retestTime)}',
                   ].join(', '),
                   () => go(context, const RemindersScreen()),
                 ),
@@ -139,10 +198,13 @@ class SettingsScreen extends StatelessWidget {
             Group(
               options: const {'sys': 'Как в системе', 'ru': 'Русский', 'en': 'English'},
               value: s.langPref,
+              enabled: !s.langBusy,
               onChanged: (v) {
                 if (v != s.langPref) s.pickLang(v);
               },
             ),
+            if (s.langBusy) _busyNote(context, langLoadingText),
+            if (!s.langBusy && s.langFailed != null) _retryNote(langLoadErrorText, () => s.pickLang(s.langFailed!)),
             if (s.langSync)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -152,41 +214,87 @@ class SettingsScreen extends StatelessWidget {
             Pick(
               options: {for (final k in appNames.keys) k: k == 'sys' ? 'Как в системе ($systemName)' : appNames[k]!},
               value: s.name,
-              onChanged: (v) async {
-                if (v == s.name) return;
-                s.name = v;
-                s.changed();
-                if (!await Host.setName(v) && context.mounted) toast(context, 'Подпись под иконкой сменить не удалось');
+              enabled: !s.nameBusy,
+              onChanged: (v) {
+                if (v != s.name) s.pickName(v);
               },
             ),
+            if (s.nameBusy) _busyNote(context, nameLoadingText),
+            if (!s.nameBusy && s.nameFailed != null) _retryNote(nameErrorText, () => s.pickName(s.nameFailed!)),
             const SizedBox(height: 6),
             Text(
               'Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.',
               style: context.tt.bodySmall,
+            ),
+            const H('Здоровье'),
+            _switch(
+              context,
+              'Ограничение по здоровью',
+              'Не проходить тесты и тренировки, пока не разрешит врач',
+              s.redFlags,
+              (v) async {
+                if (v) {
+                  s.redFlags = true;
+                  s.changed();
+                  return;
+                }
+                final ok = await confirm(
+                  context,
+                  'Снять ограничение?',
+                  'Тесты и тренировки станут доступны. Снимайте ограничение после осмотра врача.',
+                  'Снять',
+                );
+                if (!ok) return;
+                s.redFlags = false;
+                s.changed();
+              },
             ),
             const H('Данные'),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 children: [
-                  _row(context, 'Сохранить копию', 'Файл со всеми результатами', () => _export(context)),
-                  _row(context, 'Восстановить из копии', 'Заменит текущие данные', () => _import(context)),
+                  PendingActionTile(
+                    title: Text('Сохранить копию', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      copied == null ? 'Копии ещё не было' : 'Последняя копия: ${ruDate(copied)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    onTap: () => saveBackup(context),
+                  ),
+                  PendingActionTile(
+                    title: Text('Восстановить из копии', style: context.tt.titleSmall),
+                    subtitle: Text('Заменит текущие данные', style: context.tt.bodySmall),
+                    onTap: () => _import(context),
+                  ),
+                  if (s.canUndoImport)
+                    PendingActionTile(
+                      leading: Icon(Icons.undo_rounded, color: context.cs.primary),
+                      title: Text('Вернуть прежние данные', style: context.tt.titleSmall),
+                      subtitle: Text('Отменить восстановление из копии', style: context.tt.bodySmall),
+                      chevron: false,
+                      onTap: () => _undoImport(context),
+                    ),
                   _row(context, 'Удалить все данные', 'Вернёт приложение к началу', () async {
                     final nav = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
                     if (await confirm(
                       context,
                       'Удалить все данные?',
-                      'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.',
+                      'Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Сразу после удаления можно нажать «Вернуть».',
                       'Удалить',
+                      danger: true,
                     )) {
                       nav.popUntil((r) => r.isFirst);
                       s.reset();
+                      undoMessenger(messenger, 'Все данные удалены', () => Store.I.undoReset());
                     }
                   }),
                 ],
               ),
             ),
             Text('Всё хранится на этом устройстве. Аккаунта, рекламы и сбора данных нет.', style: context.tt.bodySmall),
+            const UpdateSettingsSection(),
             const H('Открытые материалы'),
             for (final (t, d, u) in const [
               (
@@ -236,10 +344,40 @@ class SettingsScreen extends StatelessWidget {
     ),
   );
 
+  /// Ход ожидания ответа платформы: спиннер 18dp и подпись под выбором.
+  Widget _busyNote(BuildContext c, String text) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      children: [
+        SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr(text))),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text, style: c.tt.bodySmall)),
+      ],
+    ),
+  );
+
+  /// Сообщение о сбое с кнопкой повтора (≥ 48dp) под выбором.
+  Widget _retryNote(String text, VoidCallback retry) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Warn(
+      [text],
+      action: Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: retry,
+          icon: const Icon(Icons.refresh_rounded, size: 19),
+          label: const Text('Повторить'),
+        ),
+      ),
+    ),
+  );
+
   Future<void> _health(BuildContext context, bool on) async {
     final s = Store.I;
     if (!on) {
       s.health = false;
+      s.healthFailed = false;
       return s.changed();
     }
     var st = await Host.health();
@@ -250,6 +388,7 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
     if (st == 'on') {
       s.health = true;
+      s.healthFailed = false;
       s.changed();
     }
     toast(context, switch (st) {
@@ -260,13 +399,13 @@ class SettingsScreen extends StatelessWidget {
     });
   }
 
-  Widget _switch(BuildContext c, String t, String s, bool v, ValueChanged<bool> f) => SwitchListTile(
+  Widget _switch(BuildContext c, String t, String s, bool v, FutureOr<void> Function(bool) f) => PendingSwitchTile(
     title: Text(t, style: c.tt.titleSmall),
     subtitle: Text(s, style: c.tt.bodySmall),
     value: v,
     onChanged: (x) {
       tick();
-      f(x);
+      return f(x);
     },
   );
 
@@ -277,20 +416,12 @@ class SettingsScreen extends StatelessWidget {
     onTap: f,
   );
 
-  Future<void> _export(BuildContext context) async {
-    final s = jsonEncode(Store.I.toJson());
-    final d = DateTime.now().toIso8601String().substring(0, 10);
-    try {
-      final p = await FilePicker.saveFile(fileName: 'myshcemer-$d.json', bytes: Uint8List.fromList(utf8.encode(s)));
-      if (context.mounted && p != null) toast(context, 'Копия сохранена');
-    } catch (_) {
-      try {
-        await Clipboard.setData(ClipboardData(text: s));
-        if (context.mounted) toast(context, 'Файл сохранить не удалось. Копия в буфере обмена.');
-      } catch (_) {
-        if (context.mounted) toast(context, 'Сохранить копию не удалось.');
-      }
-    }
+  Future<void> _undoImport(BuildContext context) async {
+    final s = Store.I;
+    if (!s.undoImport()) return;
+    await Host.setName(s.name);
+    final ok = await s.applyLang();
+    if (context.mounted) toast(context, ok ? 'Прежние данные возвращены' : langLoadErrorText);
   }
 
   Future<void> _import(BuildContext context) async {
@@ -304,12 +435,20 @@ class SettingsScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     if (text == null) return toast(context, 'Файл прочитать не удалось');
-    if (!await confirm(context, 'Восстановить данные?', 'Текущие результаты будут заменены.', 'Заменить')) return;
+    if (!await confirm(
+      context,
+      'Восстановить данные?',
+      'Текущие результаты будут заменены.',
+      'Заменить',
+      danger: true,
+    )) {
+      return;
+    }
     try {
       Store.I.importJson(text);
       await Host.setName(Store.I.name);
-      await Store.I.pickLang(Store.I.langPref);
-      if (context.mounted) toast(context, 'Данные восстановлены');
+      final ok = await Store.I.applyLang();
+      if (context.mounted) toast(context, ok ? 'Данные восстановлены' : langLoadErrorText);
     } catch (_) {
       if (context.mounted) toast(context, 'Это не копия данных приложения. Ничего не изменилось.');
     }
@@ -341,12 +480,7 @@ class HealthInfoScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (Host.android)
-          OutlinedButton(
-            onPressed: () async {
-              if (!await Host.healthOpen() && context.mounted) toast(context, 'Health Connect открыть не удалось');
-            },
-            child: const Text('Открыть Health Connect'),
-          ),
+          OutlinedButton(onPressed: () => openHealth(context), child: const Text('Открыть Health Connect')),
       ],
     ),
   );
@@ -446,6 +580,13 @@ class _PalPainter extends CustomPainter {
   bool shouldRepaint(_PalPainter o) => o.p.id != p.id || o.p.bg != p.bg || o.r != r;
 }
 
+String _profileKey(Profile p) {
+  final j = p.toJson();
+  j['equipment'] = [...p.equipment]..sort();
+  j['cautions'] = [...p.cautions]..sort();
+  return jsonEncode(j);
+}
+
 class _Edit extends StatefulWidget {
   final bool gear;
   const _Edit(this.gear);
@@ -455,25 +596,54 @@ class _Edit extends StatefulWidget {
 
 class _EditState extends State<_Edit> {
   final p = Profile.fromJson(Store.I.profile.toJson());
+  late final String _initial;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.gear ? 'Инвентарь и ограничения' : 'Профиль')),
-    body: PageBody(
-      max: 620,
-      children: [
-        widget.gear
-            ? GearFields(p, onChanged: () => setState(() {}))
-            : ProfileFields(p, onChanged: () => setState(() {})),
-        FilledButton(
-          onPressed: () {
-            Store.I
-              ..profile = p
-              ..changed();
-            Navigator.pop(context);
-          },
-          child: const Text('Сохранить'),
-        ),
-      ],
-    ),
-  );
+  void initState() {
+    super.initState();
+    _initial = _profileKey(p);
+  }
+
+  bool get _dirty => _profileKey(p) != _initial;
+
+  Future<void> _exit() async {
+    final nav = Navigator.of(context);
+    if (!_dirty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(context, 'Выйти без сохранения?', 'Изменения не сохранятся.', 'Выйти', danger: true);
+    if (ok && mounted) nav.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Scaffold(
+      appBar: AppBar(title: Text(widget.gear ? 'Инвентарь и ограничения' : 'Профиль')),
+      body: PageBody(
+        max: 620,
+        children: [
+          widget.gear
+              ? GearFields(p, onChanged: () => setState(() {}))
+              : ProfileFields(p, onChanged: () => setState(() {})),
+          FilledButton(
+            onPressed: () {
+              Store.I
+                ..profile = p
+                ..changed();
+              Navigator.pop(context);
+            },
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exit();
+      },
+      child: page,
+    );
+  }
 }

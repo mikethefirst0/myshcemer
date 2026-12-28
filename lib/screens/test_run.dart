@@ -5,13 +5,17 @@ import 'package:flutter/services.dart';
 import '../ui.dart';
 
 import '../data/content.dart';
+import '../logic/dynamics.dart';
 import '../logic/models.dart';
+import '../logic/pain.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
+import '../widgets/dynamics.dart';
 import 'exercise.dart';
+import 'pain.dart';
 
 const scaleNames = ['Не получилось', 'Слабо, с подменой', 'Получилось, но с трудом', 'Уверенно и чисто'];
 const confText = {
@@ -33,7 +37,7 @@ class TestRun extends StatefulWidget {
 class _TestRunState extends State<TestRun> {
   int _i = 0;
   double? _l, _r;
-  bool _pain = false;
+  bool _pain = false, _saving = false;
   final _busy = <String>{};
   final _done = <TestResult>[];
 
@@ -46,11 +50,57 @@ class _TestRunState extends State<TestRun> {
     _busy.clear();
   });
 
-  void _save() {
-    final r = TestResult(t.id, DateTime.now(), _l, _r, _pain);
+  Future<void> _save() async {
+    if (_saving) return;
+    final test = t;
+    final r = TestResult(test.id, DateTime.now(), _l, _r, _pain);
+    if (_pain) {
+      setState(() => _saving = true);
+      try {
+        await showPainSheet(context, zone: painZoneForTest(test), about: test.name, initialLevel: 4);
+      } catch (_) {
+        // The test result is still saved if the check-in cannot be opened.
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      if (!mounted) return;
+    }
     Store.I.addTest(r);
     _done.add(r);
     _next();
+  }
+
+  bool get _dirty => _l != null || _r != null || _pain || _busy.isNotEmpty;
+
+  Future<void> _askExit() async {
+    final nav = Navigator.of(context);
+    if (!_dirty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Прервать тест?',
+      'Текущий результат не сохранится. Уже сохранённые тесты останутся.',
+      'Прервать',
+      danger: true,
+    );
+    if (ok && mounted) nav.pop();
+  }
+
+  Future<void> _skip() async {
+    if (!_dirty) {
+      _next();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Пропустить тест?',
+      'Введённые ответы не сохранятся. Уже сохранённые тесты останутся.',
+      'Пропустить',
+      danger: true,
+    );
+    if (ok && mounted) _next();
   }
 
   Widget _measure(String? side, double? v, ValueChanged<double?> f) => _Measure(
@@ -68,12 +118,12 @@ class _TestRunState extends State<TestRun> {
     final two = t.sides == 2;
     final ready = _pain || (_l != null && (!two || _r != null));
     final last = _i == widget.queue.length - 1;
-    return StagePage(
+    final page = StagePage(
       listKey: ValueKey(_i),
       title: widget.queue.length == 1 ? 'Тест' : 'Тест ${_i + 1} из ${widget.queue.length}',
       actions: [
         if (widget.queue.length > 1)
-          TextButton(onPressed: _busy.isNotEmpty ? null : _next, child: const Text('Пропустить')),
+          TextButton(onPressed: _busy.isNotEmpty ? null : _skip, child: const Text('Пропустить')),
       ],
       bottom: widget.queue.length == 1 ? null : Segments(widget.queue.length, _i),
       stage: AnimView(t.anim, label: t.name, height: context.wide ? 360 : 290),
@@ -114,7 +164,7 @@ class _TestRunState extends State<TestRun> {
         ),
         const SizedBox(height: 4),
         FilledButton(
-          onPressed: ready && _busy.isEmpty ? _save : null,
+          onPressed: ready && _busy.isEmpty && !_saving ? _save : null,
           child: Text(last ? 'Сохранить' : 'Сохранить и дальше'),
         ),
         const H('О точности'),
@@ -138,6 +188,13 @@ class _TestRunState extends State<TestRun> {
           ),
         RefLink(t.src),
       ],
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askExit();
+      },
+      child: page,
     );
   }
 }
@@ -408,16 +465,23 @@ class TestResultCard extends StatelessWidget {
         : statusOf(scoreValue(t, v, Store.I.profile));
     Widget side(String? n, double? v) => Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
-          Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
-          const SizedBox(width: 8),
-          StatusLabel(st(v)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (n != null) SizedBox(width: 58, child: Text(n, style: context.tt.bodySmall)),
+            Expanded(child: Text(resultText(t, v), style: context.tt.bodyMedium)),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
+              child: StatusLabel(st(v)),
+            ),
+          ],
+        ),
       ),
     );
+    final d = compareResults(t, r, previousResult(Store.I.tests, r));
+    final note = dynamicsText(t, d);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,6 +493,7 @@ class TestResultCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text('Заметная разница сторон. Перепроверьте через день.', style: context.tt.bodySmall),
             ),
+          if (d != null && note != null) Padding(padding: const EdgeInsets.only(top: 8), child: DynamicsNote(d, note)),
         ],
       ),
     );

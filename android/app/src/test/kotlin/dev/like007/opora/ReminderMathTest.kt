@@ -118,6 +118,77 @@ class ReminderMathTest {
     }
 
     @Test
+    fun `unfinished workout reminder fires only while the draft can be resumed`() {
+        // One-off at 10:30, x = 330 minutes until the draft expires (last mark at 10:00, 6-hour window).
+        val base = at(msk, 2026, 3, 2, 10, 30)
+        val s = ReminderSlot("@active", minuteOfDay = 10 * 60 + 30, on = "2026-3-2", everyMin = 330)
+        assertEquals(base, ReminderMath.nextAt(listOf(s), at(msk, 2026, 3, 2, 10, 0), msk))
+        assertTrue(ReminderMath.fires(s, base, base + 60_000, msk))
+        // Exactly x minutes late still fires: the draft is resumable until the last second of the window.
+        assertTrue(ReminderMath.fires(s, base, base + 330 * 60_000, msk))
+        assertFalse(ReminderMath.fires(s, base, base + 331 * 60_000, msk))
+        val late = at(msk, 2026, 3, 2, 10, 31)
+        assertFalse(ReminderMath.fires(s, late, late, msk))
+        assertNull(ReminderMath.nextAt(listOf(s), at(msk, 2026, 3, 2, 10, 30), msk))
+    }
+
+    @Test
+    fun `recurring from a future date starts on that date`() {
+        val s = ReminderSlot("test", 10 * 60, days = (1..7).toSet(), from = "2026-3-10")
+        val now = at(msk, 2026, 3, 9, 12, 0)
+        assertEquals(at(msk, 2026, 3, 10, 10, 0), ReminderMath.nextAt(listOf(s), now, msk))
+    }
+
+    @Test
+    fun `recurring from repeats daily and skips a passed time`() {
+        val s = ReminderSlot("test", 10 * 60, days = (1..7).toSet(), from = "2026-3-1")
+        val exact = at(msk, 2026, 3, 10, 10, 0)
+        assertEquals(at(msk, 2026, 3, 11, 10, 0), ReminderMath.nextAt(listOf(s), exact, msk))
+        val late = at(msk, 2026, 3, 10, 10, 30)
+        assertEquals(at(msk, 2026, 3, 11, 10, 0), ReminderMath.nextAt(listOf(s), late, msk))
+        val before = at(msk, 2026, 3, 10, 9, 0)
+        assertEquals(exact, ReminderMath.nextAt(listOf(s), before, msk))
+    }
+
+    @Test
+    fun `recurring from respects weekdays`() {
+        // 10 March 2026 is Tuesday; the slot wants Mondays only, so the first Monday after from is 16 March.
+        val s = ReminderSlot("test", 10 * 60, days = setOf(1), from = "2026-3-10")
+        val now = at(msk, 2026, 3, 9, 12, 0)
+        assertEquals(at(msk, 2026, 3, 16, 10, 0), ReminderMath.nextAt(listOf(s), now, msk))
+        val empty = s.copy(days = emptySet())
+        assertNull(ReminderMath.nextAt(listOf(empty), now, msk))
+    }
+
+    @Test
+    fun `recurring fires only from the start date and repeats every day`() {
+        val s = ReminderSlot("test", 10 * 60, days = (1..7).toSet(), from = "2026-3-10")
+        val before = at(msk, 2026, 3, 9, 10, 0)
+        assertFalse(ReminderMath.fires(s, before, before + 60_000, msk))
+        val first = at(msk, 2026, 3, 10, 10, 0)
+        assertTrue(ReminderMath.fires(s, first, first + 60_000, msk))
+        assertFalse(ReminderMath.fires(s.copy(done = "2026-3-10"), first, first + 60_000, msk))
+        val nextDay = at(msk, 2026, 3, 11, 10, 0)
+        assertTrue(ReminderMath.fires(s, nextDay, nextDay + 60_000, msk))
+        val wrongMinute = at(msk, 2026, 3, 11, 10, 1)
+        assertFalse(ReminderMath.fires(s, wrongMinute, wrongMinute, msk))
+    }
+
+    @Test
+    fun `recurring from keeps local time across dst`() {
+        val s = ReminderSlot("test", 8 * 60, days = (1..7).toSet(), from = "2026-3-28")
+        val now = at(berlin, 2026, 3, 27, 9, 0)
+        val first = ReminderMath.nextAt(listOf(s), now, berlin)
+        assertEquals(at(berlin, 2026, 3, 28, 8, 0), first)
+        val second = ReminderMath.nextAt(listOf(s), first!! + 1, berlin)
+        assertEquals(at(berlin, 2026, 3, 29, 8, 0), second)
+        val local = Calendar.getInstance(berlin).apply { timeInMillis = second!! }
+        assertEquals(8, local.get(Calendar.HOUR_OF_DAY))
+        val atNextDay = at(berlin, 2026, 3, 29, 8, 0)
+        assertTrue(ReminderMath.fires(s, atNextDay, atNextDay + 60_000, berlin))
+    }
+
+    @Test
     fun `weekday numbers match Dart`() {
         val monday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 2, 12, 0) }
         val sunday = Calendar.getInstance(msk).apply { timeInMillis = at(msk, 2026, 3, 8, 12, 0) }

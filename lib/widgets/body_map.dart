@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../ui.dart';
@@ -11,6 +13,9 @@ import '../theme.dart';
 import 'common.dart';
 import 'motion.dart';
 
+/// Минимальная сторона тач-цели зоны на карте, dp.
+const _minTap = 48.0;
+
 final _paths = <String, List<(String, Path)>>{};
 List<(String, Path)> _load(String side) => _paths.putIfAbsent(side, () {
   final dx = side == 'back' ? -724.0 : 0.0;
@@ -18,6 +23,17 @@ List<(String, Path)> _load(String side) => _paths.putIfAbsent(side, () {
     for (final (slug, ds) in Content.I.body[side]!)
       for (final d in ds) (slug, parseSvgPathData(d).shift(Offset(dx, 0))),
   ];
+});
+
+/// Границы всех путей зоны в координатах SVG: считаются один раз на сторону.
+final _zoneBounds = <String, List<(String, Rect)>>{};
+List<(String, Rect)> _loadBounds(String side) => _zoneBounds.putIfAbsent(side, () {
+  final b = <String, Rect>{};
+  for (final (slug, p) in _load(side)) {
+    final r = p.getBounds();
+    b[slug] = b[slug]?.expandToInclude(r) ?? r;
+  }
+  return [for (final e in b.entries) (e.key, e.value)];
 });
 
 /// Карта тела спереди и сзади. Нажатие возвращает мышцы выбранной зоны.
@@ -61,39 +77,51 @@ class BodyMap extends StatelessWidget {
           child: LayoutBuilder(
             builder: (_, box) {
               final paths = _load(side);
+              final size = box.biggest;
+              final (k, o) = _fit(size);
+              final zones = <(String, List<Muscle>, Rect, Rect)>[
+                if (onTap != null)
+                  for (final (slug, b) in _loadBounds(side))
+                    if (musclesAt(side, slug).isNotEmpty)
+                      (slug, musclesAt(side, slug), _inBox(b, k, o), _target(_inBox(b, k, o), size)),
+              ];
               return Semantics(
+                container: true,
                 label: tr('Карта мышц, $label'),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: onTap == null
-                      ? null
-                      : (d) {
-                          final (k, o) = _fit(box.biggest);
-                          final p = (d.localPosition - o) / k;
-                          String? hit;
-                          var best = 45.0 * 45;
-                          for (final (slug, path) in paths) {
-                            if (musclesAt(side, slug).isEmpty) continue;
-                            if (path.contains(p)) {
-                              hit = slug;
-                              break;
-                            }
-                            final c = path.getBounds().center;
-                            final dd = (c - p).distanceSquared;
-                            if (dd < best) {
-                              best = dd;
-                              hit = slug;
-                            }
-                          }
-                          if (hit != null) onTap!(musclesAt(side, hit));
-                        },
-                  child: _Map(
-                    box.biggest,
-                    paths,
-                    {for (final (s, _) in paths) s: colorOf(musclesAt(side, s))},
-                    context.cs.surfaceContainerHighest,
-                    context.cs.surfaceContainerLowest,
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Зоны под картой: обычные касания ловит GestureDetector поверх них,
+                    // а экранный диктор видит каждую зону отдельной кнопкой.
+                    if (onTap != null)
+                      for (final (_, ms, _, r) in zones)
+                        Positioned.fromRect(
+                          rect: r,
+                          child: Semantics(
+                            container: true,
+                            button: true,
+                            label: tr('Зона: ${ms.map((m) => m.name).join(', ')}'),
+                            onTap: () => onTap!(ms),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: onTap == null
+                          ? null
+                          : (d) {
+                              final hit = _hit(side, paths, zones, (d.localPosition - o) / k, d.localPosition);
+                              if (hit != null) onTap!(hit);
+                            },
+                      child: _Map(
+                        size,
+                        paths,
+                        {for (final (s, _) in paths) s: colorOf(musclesAt(side, s))},
+                        context.cs.surfaceContainerHighest,
+                        context.cs.surfaceContainerLowest,
+                      ),
+                    ),
+                  ],
                 ),
               );
             },
@@ -104,6 +132,45 @@ class BodyMap extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Зона под касанием: сначала точное попадание в контур, затем ближайшая зона,
+/// чья тач-цель (не меньше 48×48dp) накрывает точку.
+List<Muscle>? _hit(
+  String side,
+  List<(String, Path)> paths,
+  List<(String, List<Muscle>, Rect, Rect)> zones,
+  Offset svg,
+  Offset local,
+) {
+  for (final (slug, path) in paths) {
+    final ms = BodyMap.musclesAt(side, slug);
+    if (ms.isEmpty) continue;
+    if (path.contains(svg)) return ms;
+  }
+  var best = double.infinity;
+  List<Muscle>? near;
+  for (final (_, ms, shape, target) in zones) {
+    if (!target.contains(local)) continue;
+    final d = (shape.center - local).distanceSquared;
+    if (d < best) {
+      best = d;
+      near = ms;
+    }
+  }
+  return near;
+}
+
+Rect _inBox(Rect r, double k, Offset o) =>
+    Rect.fromLTRB(r.left * k + o.dx, r.top * k + o.dy, r.right * k + o.dx, r.bottom * k + o.dy);
+
+/// Тач-цель зоны: её контур, расширенный до 48×48dp и вписанный в границы карты.
+Rect _target(Rect r, Size box) {
+  final w = math.min(math.max(r.width, _minTap), box.width);
+  final h = math.min(math.max(r.height, _minTap), box.height);
+  final l = (r.center.dx - w / 2).clamp(0.0, box.width - w);
+  final t = (r.center.dy - h / 2).clamp(0.0, box.height - h);
+  return Rect.fromLTWH(l, t, w, h);
 }
 
 (double, Offset) _fit(Size s) {

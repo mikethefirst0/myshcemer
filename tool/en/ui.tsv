@@ -243,6 +243,7 @@
 Что делает	What it does
 Как может проявляться слабость	How weakness can show up
 Убрать акцент из плана	Remove focus from the plan
+Акцент плана убран	Plan focus removed
 Сделать акцентом плана	Make it the focus of the plan
 Тесты	Tests
 Ещё не пройден	Not taken yet
@@ -425,9 +426,12 @@
 В опыте на 11 людях пять минут ходьбы каждые полчаса снижали сахар после еды и давление. Давление снижалось и при одной минуте раз в час.	In a trial with 11 people, five minutes of walking every half hour lowered post-meal blood sugar and blood pressure. Blood pressure also fell with one minute once an hour.
 Проверка мышц	Muscle check
 Напомнить о повторной проверке	Remind me about the re-check
-Через четыре недели после проверки, в 10:00	Four weeks after the check, at 10:00
+Через четыре недели после проверки, в {0}	Four weeks after the check, at {0}
 Срок уже подошёл: проверка ждёт на экране «Сегодня»	It is already due: the check is waiting on the Today screen
-{0} в 10:00	{0} at 10:00
+Срок уже подошёл: напоминание каждый день в {0}	It is already due: a reminder every day at {0}
+{0} в {1}	{0} at {1}
+Время напоминания о проверке	Re-check reminder time
+Если проверка не пройдена вовремя, напоминание повторяется каждый день в выбранное время. После новой короткой проверки оно переносится ещё на четыре недели вперёд.	If the check is not done on time, the reminder repeats every day at the chosen time. After a new short check it moves another four weeks ahead.
 Свои комплексы	Your routines
 Напоминание включается в самом комплексе: назначьте ему дни недели и время.	A reminder is turned on in the routine itself: give it weekdays and a time.
 Если напоминания не приходят, разрешите приложению автозапуск и снимите ограничения батареи в настройках телефона.	If reminders do not arrive, allow the app to autostart and remove battery restrictions in the phone settings.
@@ -460,6 +464,12 @@
 {0}, копия	{0}, copy
 Буфер обмена недоступен	Clipboard unavailable
 Комплекс «{0}» удалён	Routine “{0}” deleted
+Добавлено в «{0}»	Added to “{0}”
+Убрано из «{0}»	Removed from “{0}”
+Добавлено в программу на каждый день	Added to the everyday programme
+Убрано из программы на каждый день	Removed from the everyday programme
+{0}: комплекс «{1}» добавлен в расписание	{0}: routine “{1}” added to the schedule
+{0}: комплекс «{1}» убран из расписания	{0}: routine “{1}” removed from the schedule
 Комплекс	Routine
 Ещё	More
 Дублировать	Duplicate
@@ -544,13 +554,12 @@
 Три коротких перед концом и длинный в конце	Three short ones before the end and a long one at the end
 Без рук	Hands-free
 После запуска таймера стороны, отдых и подходы упражнения идут сами	After the timer starts, sides, rest and sets of the exercise run on their own
-Перерывы от сидения и проверка мышц	Breaks from sitting and muscle check
+Перерывы, тренировка дня и проверка мышц	Breaks, daily workout and muscle check
 Перерыв каждые {0} мин	A break every {0} min
 Перерывы выключены	Breaks are off
-повторная проверка	re-check reminder
+повторная проверка в {0}	re-check reminder at {0}
 Название приложения	App name
 Как в системе ({0})	Same as system ({0})
-Подпись под иконкой сменить не удалось	Could not change the label under the icon
 Меняется и подпись под иконкой, когда вы свернёте приложение. Рабочий стол может переставить иконку на другое место.	The label under the icon also changes once you minimize the app. The home screen may move the icon to another place.
 Данные	Data
 Сохранить копию	Save a backup
@@ -560,7 +569,8 @@
 Удалить все данные	Delete all data
 Вернёт приложение к началу	Returns the app to the start
 Удалить все данные?	Delete all data?
-Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Отменить нельзя.	Tests, workouts, routines, the profile and Health Connect entries will be gone. This cannot be undone.
+Тесты, тренировки, комплексы, профиль и записи в Health Connect исчезнут. Сразу после удаления можно нажать «Вернуть».	Tests, workouts, routines, the profile and Health Connect entries will be gone. You can tap Undo right after deleting.
+Все данные удалены	All data deleted
 Всё хранится на этом устройстве. Аккаунта, рекламы и сбора данных нет.	Everything is stored on this device. No account, no ads, no data collection.
 Открытые материалы	Open materials
 Рисунки дополнительных упражнений	Images for the extra exercises
@@ -578,6 +588,9 @@ flow-exercise-dataset. Рисунки CC0, созданы ИИ. Данные MIT
 Текущие результаты будут заменены.	The current results will be replaced.
 Данные восстановлены	Data restored
 Это не копия данных приложения. Ничего не изменилось.	This is not a backup of this app's data. Nothing has changed.
+Вернуть прежние данные	Bring back previous data
+Отменить восстановление из копии	Undo restoring from a backup
+Прежние данные возвращены	Previous data restored
 Палитра {0}	Palette {0}
 Профиль	Profile
 Сегодня	Today
@@ -630,6 +643,8 @@ flow-exercise-dataset. Рисунки CC0, созданы ИИ. Данные MIT
 Сделать ещё одну	Do one more
 Начать тренировку	Start workout
 Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.	Data is not being saved: storage is unavailable. Results will be lost when the app closes.
+Данные снова сохраняются	Your data is being saved again
+Сохранить не удалось. Хранилище всё ещё недоступно.	Could not save. The storage is still unavailable.
 Тренировка на сегодня сделана. Тем же мышцам нужен день отдыха, а ходьба подойдёт.	Today's workout is done. The same muscles need a rest day, but walking is fine.
 Проверьте мышцы	Test your muscles
 После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.	After the tests the plan will account for your weak spots. For now it is general. The short check covers the main areas; the full one adds small muscles and side differences.
@@ -749,3 +764,112 @@ Health Connect открыть не удалось	Could not open Health Connect
 У 5205 бегунов пробежка больше чем на 10% длиннее самой длинной за 30 дней была связана с травмами от перегрузки: отношение рисков от 1,5 до 2,3. Недельный прирост объёма такой связи не показал. Это наблюдение, причину оно не доказывает.	In 5205 runners a run more than 10% longer than the longest one in 30 days was associated with overuse injuries: hazard rate ratio from 1.5 to 2.3. The week-to-week increase in volume showed no such association. This is an observational study and does not prove the cause.
 +15 с	+15 s
 +раз	reps
+Сбросить фильтры	Reset filters
+Поиск по статьям	Search articles
+Ничего не нашлось. Попробуйте другой запрос.	Nothing found. Try a different query.
+Запись удалена	Record deleted
+Открыть «Знания»	Open “Knowledge”
+Сначала к врачу	See a doctor first
+Я был у врача	I have seen a doctor
+Снять ограничение?	Clear the restriction?
+Тесты и тренировки станут доступны. Снимайте ограничение после осмотра врача.	Tests and workouts will be available again. Clear the restriction only after a doctor has seen you.
+Снять	Clear
+Тесты и тренировки отключены, пока вы не покажетесь врачу.	Tests and workouts are off until you see a doctor.
+Здоровье	Health
+Ограничение по здоровью	Health restriction
+Не проходить тесты и тренировки, пока не разрешит врач	Do not take tests or work out until a doctor allows it
+Прервать тест?	Stop the test?
+Текущий результат не сохранится. Уже сохранённые тесты останутся.	The current result will not be saved. Tests you already saved will stay.
+Прервать	Stop
+Выйти без добавления?	Leave without adding?
+Выбранные упражнения не будут добавлены.	Selected exercises will not be added.
+Выйти	Leave
+Выйти без сохранения?	Leave without saving?
+Изменения не сохранятся.	Changes will not be saved.
+Здесь появятся тренировки и результаты тестов.	Workouts and test results will appear here.
+К тренировке на сегодня	Go to today's workout
+Открыть настройки	Open settings
+Пропустить тест?	Skip this test?
+Введённые ответы не сохранятся. Уже сохранённые тесты останутся.	The entered answers will not be saved. Tests you already saved will stay.
+Удалить результат	Delete result
+Удалить результат теста?	Delete test result?
+{0}, {1}. План пересчитается по оставшимся замерам.	{0}, {1}. The plan will be recalculated from the remaining results.
+Результат удалён	Result deleted
+Пропустить упражнение?	Skip this exercise?
+Упражнение не попадёт в запись. Уже выполненные упражнения останутся.	This exercise will not be recorded. Exercises you already completed will stay.
+Незаконченная тренировка	Unfinished workout
+Сделано {0} из {1}	Done {0} of {1}
+Записать сделанное	Save what I did
+Убрать	Discard
+Убрано	Discarded
+Копии ещё не было	No backup yet
+Последняя копия: {0}	Last backup: {0}
+Сохраните копию данных	Back up your data
+Позже	Later
+Копии ещё нет. Файл защитит тренировки, тесты и дневник боли, если телефон потеряется или приложение удалят.	There is no backup yet. A file will protect your workouts, tests and pain diary if you lose the phone or delete the app.
+Последняя копия от {0}. Новых записей после неё: {1}.	Last backup: {0}. New records since then: {1}.
+Напомним через две недели	We will remind you in two weeks
+Упражнение заменено	Exercise replaced
+Загрузка…	Loading…
+Проверяем доступ	Checking access
+Не удалось загрузить данные приложения.	Could not load the app data.
+Проверьте подключение к интернету и попробуйте ещё раз.	Check your internet connection and try again.
+Повторить	Try again
+Не удалось обновить Health Connect. Проверьте разрешение.	Could not update Health Connect. Check the permission.
+Загружаем язык…	Loading the language…
+Не удалось загрузить язык. Проверьте подключение к интернету.	Could not load the language. Check your internet connection.
+Подождите…	Please wait…
+Меняем название…	Changing the name…
+Не удалось сменить название. Подпись под иконкой осталась прежней.	Could not change the name. The label under the icon stays the same.
+Отметить боль	Log pain
+Зона: {0}	Area: {0}
+К прошлому замеру: лучше на {0}	Since the last measurement: better by {0}
+К прошлому замеру: хуже на {0}	Since the last measurement: worse by {0}
+К прошлому замеру: без изменений	Unchanged since the last measurement
+лучше на {0}	better by {0}
+хуже на {0}	worse by {0}
+без изменений	no change
+В прошлый раз была боль, сейчас без боли	It hurt last time, it does not now
+Разрешение на уведомления отключено. Напоминания не придут, пока вы его не включите.	Notification permission is off. Reminders will not arrive until you turn it on.
+Открыть настройки уведомлений	Open notification settings
+Открыть настройки уведомлений не удалось	Could not open notification settings
+Из-за боли упражнения на эту зону убраны из тренировки	Because of pain, exercises for this area are removed from the workout
+Из-за боли оставшиеся упражнения на эту зону полегче: на подход меньше	Because of pain, the remaining exercises for this area are easier: one set fewer
+Сделано {0} из {1}. Вернитесь и продолжите занятие	Done {0} of {1}. Come back and continue the workout
+Если уйти из приложения посреди занятия, через 30 минут придёт напоминание продолжить — пока занятие можно возобновить (6 часов после последней отметки). С 22:00 до 8:00 напоминание ждёт утра. Нажатие на него сразу откроет тренировку с того же места.	If you leave the app during a workout, in 30 minutes a reminder will offer to continue while the workout can still be resumed (6 hours after the last mark). Between 22:00 and 8:00 the reminder waits until morning. Tap it to reopen the workout at the same place.
+Пора тренироваться	Time to work out
+Тренировка дня: {0} мин, {1}	Workout of the day: {0} min, {1}
+Напоминать о тренировке дня	Daily workout reminder
+Каждый день в выбранное время	Every day at a time you choose
+Напоминания на паузе: отмечены красные флаги	Reminders are paused: red flags are set
+Сегодня уже сделано. Следующее напоминание завтра в {0}	Already done today. Next reminder tomorrow at {0}
+Сегодня упражнений нет — проверьте ограничения	No exercises today — check your restrictions
+Каждый день в {0}	Every day at {0}
+Время напоминания	Reminder time
+Напоминание не придёт, если тренировка дня уже сделана, включены красные флаги или на сегодня нет упражнений по ограничениям. Пока есть незаконченная тренировка, напоминает она. Нажатие откроет вкладку «Сегодня».	There is no reminder if the workout of the day is already done, red flags are set, or no exercises fit today's restrictions. While an unfinished workout exists, it reminds instead. Tap to open the Today tab.
+тренировка дня в {0}	daily workout at {0}
+Приложение скачает APK и откроет системный установщик. Установите новую версию поверх текущей — данные и настройки сохранятся.	The app will download the APK and open the system installer. Install the new version over the current one — your data and settings will be kept.
+Откроется загрузка установщика. Запустите его и установите новую версию поверх текущей — данные и настройки сохранятся.	The installer download will open. Run it and install the new version over the current one — your data and settings will be kept.
+Откроется загрузка пакета .deb. Установите новую версию поверх текущей — данные и настройки сохранятся. Для других систем скачайте архив на странице релиза.	The .deb download will open. Install the new version over the current one — your data and settings will be kept. For other systems, download the archive from the release page.
+Откроется загрузка образа .dmg. Установите новую версию поверх текущей — данные и настройки сохранятся.	The .dmg download will open. Install the new version over the current one — your data and settings will be kept.
+Откроется страница релиза. На iPhone приложение ставят из файла через AltStore или Sideloadly. Данные и настройки сохранятся.	The release page will open. On iPhone, the app is installed from the file via AltStore or Sideloadly. Your data and settings will be kept.
+Веб-версия обновляется при перезагрузке страницы. На странице релиза можно скачать приложения для телефона и компьютера.	The web version updates when the page is reloaded. The release page also offers apps for phone and computer.
+Доступно обновление {0}	Update {0} is available
+Скрыть	Hide
+Установите новую версию поверх текущей. Данные и настройки сохранятся.	Install the new version over the current one. Your data and settings will be kept.
+Обновить	Update
+Обновления	Updates
+Версия {0}	Version {0}
+Проверить обновления	Check for updates
+Проверить обновления на GitHub	Check for updates on GitHub
+Проверяем обновления…	Checking for updates…
+Установлена последняя версия	You have the latest version
+Не удалось проверить обновления. Проверьте подключение к интернету.	Could not check for updates. Check your internet connection.
+Разрешите установку и вернитесь в приложение	Allow installation and return to the app
+Доступно обновление	Update available
+Текущая версия: {0}	Current version: {0}
+Не удалось скачать обновление. Проверьте подключение к интернету.	Could not download the update. Check your internet connection.
+Открыть на GitHub	Open on GitHub
+Скачиваем…	Downloading…
+Скачать и установить	Download and install
+Скачать обновление	Download update

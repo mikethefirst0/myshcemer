@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'l10n.dart';
 
 /// Версия приложения. Совпадение с pubspec.yaml проверяет тест.
-const appVersion = '1.6.0';
+const appVersion = '1.7.0';
 
 /// Варианты названия. Ключ совпадает с именем псевдонима в AndroidManifest.
 const appNames = {'sys': '', 'ru': 'Мышцемер', 'myo': 'MyoScout', 'muscle': 'MuscleScout', 'strong': 'StrongSpot'};
@@ -66,6 +66,10 @@ class Host {
     }
   }
 
+  /// Downloads an update APK and opens the system installer.
+  /// Returns started, permission, failed, busy, or missing.
+  static Future<String> installUpdate(String url) async => await _call<String>('updateInstall', url) ?? 'failed';
+
   /// Передаёт системе расписание напоминаний.
   static Future<void> remind(String json) async {
     if (!android) return;
@@ -82,6 +86,13 @@ class Host {
       return false;
     }
   }
+
+  /// Whether system notifications are allowed. Unknown or unsupported replies are treated as allowed
+  /// so the app never shows a false warning.
+  static Future<bool> notifyAllowed() async => await _call<bool>('notify') ?? true;
+
+  /// Opens the system notification settings for this app. Returns false when the system refused.
+  static Future<bool> openNotify() async => await _call<bool>('notifyOpen') ?? false;
 
   /// Открытие комплекса из уведомления: и при запуске, и в уже работающем приложении.
   static Future<void> onOpen(void Function(String id) f) async {

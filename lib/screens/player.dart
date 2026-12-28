@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -9,7 +10,9 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../host.dart';
 import '../palette.dart';
 import '../data/content.dart';
+import '../logic/active.dart';
 import '../logic/models.dart';
+import '../logic/pain.dart';
 import '../logic/planner.dart';
 import '../logic/scoring.dart';
 import '../logic/store.dart';
@@ -19,6 +22,7 @@ import '../widgets/body_map.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'exercise.dart';
+import 'pain.dart';
 import 'today.dart';
 
 enum _S { work, rest, rate, done }
@@ -29,7 +33,15 @@ class Player extends StatefulWidget {
 
   /// Свой комплекс, дозы которого меняются по отзывам.
   final Routine? routine;
-  const Player({super.key, required this.items, required this.title, required this.kind, this.routine});
+
+  /// Прерванное занятие, которое нужно продолжить.
+  final ActiveWorkout? from;
+  const Player({super.key, required this.items, required this.title, required this.kind, this.routine, this.from});
+
+  factory Player.resume(ActiveWorkout a) {
+    final r = Store.I.routineOf(a);
+    return Player(items: a.plan(Store.I.c, r), title: r?.name ?? a.title, kind: a.kind, routine: r, from: a);
+  }
 
   /// Часы таймера. Тесты подставляют свои.
   static DateTime Function() now = DateTime.now;
@@ -45,19 +57,34 @@ class _PlayerState extends State<Player> {
   int _left = 0, _total = 1;
   bool _lead = false;
 
+  /// Упражнения занятия: после отметки боли оставшиеся на эту зону убираются или облегчаются.
+  late List<PlanItem> _items;
+  final List<String> _painNotices = [];
+
+  /// Снимок занятия до пересчёта по боли: его возвращает «Вернуть» в снекбаре дневника.
+  _PainUndo? _painUndo;
+
   /// Таймер запущен человеком: дальше стороны, отдых и подходы этого упражнения идут сами.
   bool _auto = false;
+  bool _voiceBusy = false;
+  bool _rating = false;
   double _kg = 0, _kcal = 0;
   int _secs = 0;
-  final _started = DateTime.now();
+
+  /// Начало занятия и начало текущего показа экрана. После продолжения они разные.
+  late final DateTime _started;
+  final _shown = DateTime.now();
   final _done = <DoneExercise>[];
-  final _own = <RoutineItem?>[];
+
+  /// Номера упражнений из _items в порядке _done.
+  final _rows = <int>[];
   List<String> _notes = [];
   Workout? _saved;
 
-  PlanItem get it => widget.items[_i];
+  PlanItem get it => _items[_i];
   bool get timed => it.ex.dose.sec;
   bool get _hands => _auto && timed && Store.I.chain;
+  bool get _dirty => _end != null || _side == 1 || _set > 1 || _s == _S.rest;
   String get _sideName => _side == 0 ? 'Левая сторона' : 'Правая сторона';
 
   void _say(String s) {
@@ -75,27 +102,51 @@ class _PlayerState extends State<Player> {
   }
 
   Future<void> _toggleVoice() async {
+    if (_voiceBusy) return;
     final s = Store.I;
     if (s.voice) {
       s.voice = false;
       Host.hush();
-    } else {
-      if (!await Host.voice()) {
-        if (mounted) toast(context, noVoice);
+      s.changed();
+      if (mounted) setState(() {});
+      return;
+    }
+    setState(() => _voiceBusy = true);
+    try {
+      final ok = await Host.voice();
+      if (!mounted) return;
+      if (!ok) {
+        toast(context, noVoice);
         return;
       }
       s.voice = true;
       _announce();
+      s.changed();
+    } finally {
+      if (mounted) setState(() => _voiceBusy = false);
     }
-    s.changed();
-    if (mounted) setState(() {});
   }
 
   @override
   void initState() {
     super.initState();
-    _kg = it.kg;
-    _announce();
+    _items = [...widget.items];
+    final a = widget.from;
+    _started = a?.started ?? _shown;
+    if (a == null) {
+      _kg = it.kg;
+    } else {
+      _i = a.index;
+      _set = a.set;
+      _side = a.side;
+      _kg = a.kg;
+      _kcal = a.kcal;
+      _secs = a.seconds;
+      _done.addAll(a.done);
+      _rows.addAll(a.rows);
+      if (a.rate) _s = _S.rate;
+    }
+    if (_s == _S.work) _announce();
     WakelockPlus.enable().catchError((_) {});
   }
 
@@ -104,7 +155,42 @@ class _PlayerState extends State<Player> {
     _tick.stop();
     Host.hush();
     WakelockPlus.disable().catchError((_) {});
+    // Плеер могли закрыть переходом из виджета: экраны под ним ещё не знают о черновике.
+    if (Store.I.active?.started == _started) scheduleMicrotask(Store.I.changed);
     super.dispose();
+  }
+
+  /// Место в занятии. Отдых не восстанавливаем: к возвращению он уже прошёл.
+  ActiveWorkout _snapshot() {
+    final now = DateTime.now();
+    return ActiveWorkout(
+      started: _started,
+      at: now,
+      title: widget.title,
+      kind: widget.kind,
+      routine: widget.routine?.id,
+      items: ActiveWorkout.itemsOf(_items, widget.routine),
+      index: _i,
+      set: _s == _S.rest ? _set + 1 : _set,
+      side: _side,
+      rate: _s == _S.rate,
+      kg: _kg,
+      done: [..._done],
+      rows: [..._rows],
+      elapsed: (widget.from?.elapsed ?? 0) + now.difference(_shown).inSeconds,
+      seconds: _secs,
+      kcal: _kcal,
+    );
+  }
+
+  void _keep() {
+    final a = _snapshot();
+    a.blank ? Store.I.dropActive(_started) : Store.I.keepActive(a);
+  }
+
+  void _setKg(double v) {
+    setState(() => _kg = v);
+    _keep();
   }
 
   void _count(int s, VoidCallback done, [int? total]) {
@@ -184,6 +270,7 @@ class _PlayerState extends State<Player> {
         _count(it.rest, _afterRest);
       }
     });
+    _keep();
     if (more) _next();
   }
 
@@ -202,18 +289,116 @@ class _PlayerState extends State<Player> {
     _say([if (_side == 0) 'Подход $_set', if (it.sides == 2) _sideName].join('. '));
   }
 
-  void _rate(String f) {
+  /// Пересчитывает оставшиеся упражнения после отметки боли в дневнике.
+  /// Сильная боль убирает упражнения на эту зону, умеренная оставляет на подход меньше.
+  void _applyPain() {
+    _painUndo = null;
+    final before = [..._items];
+    final dose = [for (final i in before) (i, i.sets, i.target, i.eased)];
+    final notices = [..._painNotices];
+    final keep = _items.sublist(0, _i + 1);
+    var dropped = 0, eased = 0;
+    for (var i = _i + 1; i < _items.length; i++) {
+      final item = _items[i];
+      final hit = activePainFor(item.ex, Store.I.pain);
+      if (hit?.state == PainState.stop) {
+        dropped++;
+        continue;
+      }
+      if (hit?.state == PainState.reduce && item.eased == null) {
+        item.eased = hit!.zone;
+        item.sets = math.max(1, item.sets - 1);
+        item.target = math.min(item.target, item.ex.dose.lo);
+        eased++;
+      }
+      keep.add(item);
+    }
+    if (dropped == 0 && eased == 0) return;
+    _items = keep;
+    if (dropped > 0) {
+      const note = 'Из-за боли упражнения на эту зону убраны из тренировки';
+      if (!_painNotices.contains(note)) _painNotices.add(note);
+    }
+    if (eased > 0) {
+      const note = 'Из-за боли оставшиеся упражнения на эту зону полегче: на подход меньше';
+      if (!_painNotices.contains(note)) _painNotices.add(note);
+    }
+    _painUndo = _PainUndo(before, dose, notices, _i + 1);
+  }
+
+  /// «Вернуть» в снекбаре дневника боли: записи журнала отменены, занятие возвращается к прежнему плану.
+  void _undoPain() {
+    final u = _painUndo;
+    if (u == null || !mounted || _s == _S.done) return;
+    _painUndo = null;
+    final current = _items[_i];
+    final rows = <int>[];
+    for (final n in _rows) {
+      final at = u.items.indexWhere((x) => identical(x, _items[n]));
+      if (at < 0) return;
+      rows.add(at);
+    }
+    // Если следующее упражнение ещё не начато, возвращаемся к первому из восстановленных.
+    final fresh = _s == _S.work && !_dirty;
+    final at = fresh ? u.next : u.items.indexWhere((x) => identical(x, current));
+    if (at < 0 || at >= u.items.length) return;
+    setState(() {
+      for (final (item, sets, target, eased) in u.dose) {
+        // Начатое упражнение не пересчитываем задним числом: выполненное уже записано.
+        if (!fresh && identical(item, current)) continue;
+        item.sets = sets;
+        item.target = target;
+        item.eased = eased;
+      }
+      _rows
+        ..clear()
+        ..addAll(rows);
+      _items = [...u.items];
+      _i = at;
+      _painNotices
+        ..clear()
+        ..addAll(u.notices);
+      if (fresh) {
+        _set = 1;
+        _side = 0;
+        _kg = _items[_i].kg;
+      }
+    });
+    _keep();
+  }
+
+  Future<void> _rate(String f) async {
+    if (_rating) return;
+    final row = _i;
+    final item = it;
+    final ex = item.ex, sets = item.sets, target = item.target;
+    final kg = _kg;
+    final kcal = item.kcal(Store.I.profile.weight);
+    final secs = item.seconds;
     tick();
-    _own.add(it.src);
-    _done.add(DoneExercise(it.ex.id, it.sets, it.target, f, _kg));
-    _kcal += it.kcal(Store.I.profile.weight);
-    _secs += it.seconds;
+    if (f == 'pain') {
+      setState(() => _rating = true);
+      try {
+        await showPainSheet(context, zone: painZoneForExercise(ex), about: ex.name, initialLevel: 4, onUndo: _undoPain);
+      } catch (_) {
+        // The pain feedback is still recorded if the check-in cannot be opened.
+      } finally {
+        if (mounted) setState(() => _rating = false);
+      }
+      if (!mounted) return;
+      _applyPain();
+      if (!mounted) return;
+    }
+    _rows.add(row);
+    _done.add(DoneExercise(ex.id, sets, target, f, kg));
+    _kcal += kcal;
+    _secs += secs;
     _advance();
   }
 
   void _advance() {
     _cancelTimer();
-    if (_i + 1 >= widget.items.length) {
+    if (_i + 1 >= _items.length) {
       _finish();
       return;
     }
@@ -225,25 +410,42 @@ class _PlayerState extends State<Player> {
       _s = _S.work;
       _auto = false;
     });
+    _keep();
     _announce();
+  }
+
+  Future<void> _skip() async {
+    if (!_dirty) {
+      _advance();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Пропустить упражнение?',
+      'Упражнение не попадёт в запись. Уже выполненные упражнения останутся.',
+      'Пропустить',
+      danger: true,
+    );
+    if (ok && mounted) _advance();
   }
 
   void _finish() {
     _tick.stop();
     Host.hush();
     if (_done.isEmpty) {
+      Store.I.dropActive(_started);
       Navigator.pop(context);
       return;
     }
-    // Реальное время, но без забытого на паузе телефона.
-    final real = DateTime.now().difference(_started).inSeconds;
-    final secs = math.max(30, math.min(real, (_secs * 1.6).round()));
-    // Меньше половины программы не считаем полной тренировкой.
-    final kind = (widget.kind == 'program' || widget.kind == 'own') && _done.length * 2 < widget.items.length
-        ? 'quick'
-        : widget.kind;
-    final w = Workout(DateTime.now(), widget.title, kind, secs, _kcal, _done);
-    _notes = Store.I.addWorkout(w, routine: widget.routine, own: _own);
+    final a = _snapshot();
+    final w = a.workout(a.at, widget.title);
+    final notes = Store.I.addWorkout(
+      w,
+      routine: widget.routine,
+      own: [for (final n in _rows) _items[n].src],
+      session: _started,
+    );
+    _notes = [..._painNotices, ...notes];
     setState(() {
       _saved = w;
       _s = _S.done;
@@ -251,7 +453,7 @@ class _PlayerState extends State<Player> {
   }
 
   Future<void> _exit() async {
-    if (_s == _S.done || (_done.isEmpty && _i == 0 && _set == 1 && _side == 0 && _s == _S.work)) {
+    if (_s == _S.done || (_done.isEmpty && _s == _S.work && !_dirty)) {
       Navigator.pop(context);
       return;
     }
@@ -276,28 +478,41 @@ class _PlayerState extends State<Player> {
           ? stageBar(title: 'Итог')
           : stageBar(
               leading: IconButton(tooltip: tr('Закончить'), onPressed: _exit, icon: const Icon(Icons.close)),
-              title: '${_i + 1} из ${widget.items.length}',
+              title: '${_i + 1} из ${_items.length}',
               actions: [
                 if (Host.android)
                   IconButton(
                     tooltip: tr(Store.I.voice ? 'Выключить голос' : 'Включить голос'),
-                    onPressed: _toggleVoice,
-                    icon: Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
+                    onPressed: _voiceBusy ? null : _toggleVoice,
+                    icon: _voiceBusy
+                        ? const PendingSpinner()
+                        : Icon(Store.I.voice ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                   ),
-                if (_s != _S.rate) TextButton(onPressed: _advance, child: const Text('Пропустить')),
+                if (_s != _S.rate) TextButton(onPressed: _skip, child: const Text('Пропустить')),
               ],
-              bottom: Segments(widget.items.length, _i),
+              bottom: Segments(_items.length, _i),
             ),
-      body: FadeThrough(
-        child: KeyedSubtree(
-          key: ValueKey('$_i ${_s.name}'),
-          child: switch (_s) {
-            _S.work => _work(),
-            _S.rest => _rest(),
-            _S.rate => _rateView(),
-            _S.done => _doneView(),
-          },
-        ),
+      body: Column(
+        children: [
+          if (_s != _S.done && _painNotices.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Narrow(max: 560, child: Warn(_painNotices)),
+            ),
+          Expanded(
+            child: FadeThrough(
+              child: KeyedSubtree(
+                key: ValueKey('$_i ${_s.name}'),
+                child: switch (_s) {
+                  _S.work => _work(),
+                  _S.rest => _rest(),
+                  _S.rate => _rateView(),
+                  _S.done => _doneView(),
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -513,7 +728,7 @@ class _PlayerState extends State<Player> {
   );
 
   Widget _rateView() {
-    final next = _i + 1 < widget.items.length ? widget.items[_i + 1] : null;
+    final next = _i + 1 < _items.length ? _items[_i + 1] : null;
     return PageBody(
       max: 560,
       children: [
@@ -529,13 +744,13 @@ class _PlayerState extends State<Player> {
                 Expanded(child: Text('Вес гантели: ${fmt(_kg)} кг', style: context.tt.titleSmall)),
                 IconButton.outlined(
                   tooltip: tr('Меньше'),
-                  onPressed: _kg > 0 ? () => setState(() => _kg -= .5) : null,
+                  onPressed: _kg > 0 ? () => _setKg(_kg - .5) : null,
                   icon: const Icon(Icons.remove),
                 ),
                 const SizedBox(width: 6),
                 IconButton.outlined(
                   tooltip: tr('Больше'),
-                  onPressed: () => setState(() => _kg += .5),
+                  onPressed: () => _setKg(_kg + .5),
                   icon: const Icon(Icons.add),
                 ),
               ],
@@ -548,7 +763,7 @@ class _PlayerState extends State<Player> {
           ('pain', 'Было больно', 'Упражнение встанет на паузу на 2 недели', Icons.bolt, Status.pain),
         ])
           AppCard(
-            onTap: () => _rate(f),
+            onTap: _rating ? null : () => _rate(f),
             child: Row(
               children: [
                 IconBox(i, color: statusColor(context, c)),
@@ -632,4 +847,15 @@ class _PlayerState extends State<Player> {
       ],
     );
   }
+}
+
+/// Состояние занятия до пересчёта по отметке боли.
+class _PainUndo {
+  final List<PlanItem> items;
+  final List<(PlanItem, int, int, String?)> dose;
+  final List<String> notices;
+
+  /// Номер упражнения сразу после того, где отметили боль.
+  final int next;
+  const _PainUndo(this.items, this.dose, this.notices, this.next);
 }

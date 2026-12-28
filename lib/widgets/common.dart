@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../ui.dart';
@@ -15,6 +16,180 @@ void toast(BuildContext c, String s) => ScaffoldMessenger.of(c)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(s)));
 
+/// Сообщение снизу с кнопкой «Вернуть» на шесть секунд.
+void undo(BuildContext c, String text, VoidCallback f) => undoMessenger(ScaffoldMessenger.of(c), text, f);
+
+/// То же, что undo, но для мессенджера, снятого до ухода с экрана.
+void undoMessenger(ScaffoldMessengerState m, String text, VoidCallback f) => m
+  ..hideCurrentSnackBar()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(text),
+      persist: false,
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(label: tr('Вернуть'), onPressed: f),
+    ),
+  );
+
+/// Строка отмены внутри модального листа: снекбар под листом не виден.
+class SheetUndoBar extends StatelessWidget {
+  final String text;
+  final VoidCallback onUndo;
+  final EdgeInsets padding;
+  const SheetUndoBar({
+    super.key,
+    required this.text,
+    required this.onUndo,
+    this.padding = const EdgeInsets.fromLTRB(20, 8, 16, 0),
+  });
+
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: padding,
+    child: Material(
+      color: c.cs.inverseSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Text(text, style: c.tt.bodyMedium?.copyWith(color: c.cs.onInverseSurface)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              style: TextButton.styleFrom(foregroundColor: c.cs.inversePrimary, minimumSize: const Size(48, 48)),
+              onPressed: onUndo,
+              child: const Text('Вернуть'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Переключатель, который ждёт ответ платформы: показывает ход ожидания и не даёт нажать дважды.
+class PendingSwitchTile extends StatefulWidget {
+  final Widget title;
+  final Widget subtitle;
+  final Widget? leading;
+  final EdgeInsetsGeometry? contentPadding;
+  final bool value;
+  final FutureOr<void> Function(bool) onChanged;
+  const PendingSwitchTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.leading,
+    this.contentPadding,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<PendingSwitchTile> createState() => _PendingSwitchTileState();
+}
+
+class _PendingSwitchTileState extends State<PendingSwitchTile> {
+  bool _busy = false;
+
+  Future<void> _run(bool v) async {
+    if (_busy) return;
+    final r = widget.onChanged(v);
+    if (r is! Future) return;
+    setState(() => _busy = true);
+    try {
+      await r;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    secondary: widget.leading,
+    contentPadding: widget.contentPadding,
+    title: Row(
+      children: [
+        Expanded(child: widget.title),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Проверяем доступ')),
+            ),
+          ),
+      ],
+    ),
+    subtitle: widget.subtitle,
+    value: widget.value,
+    onChanged: _busy ? null : _run,
+  );
+}
+
+/// Индикатор ожидания для кнопок и строк: 18dp и подпись для озвучки.
+class PendingSpinner extends StatelessWidget {
+  const PendingSpinner({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 18,
+    height: 18,
+    child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Подождите…')),
+  );
+}
+
+/// Строка действия, которое ждёт ответа: показывает ход ожидания и не даёт нажать дважды.
+class PendingActionTile extends StatefulWidget {
+  final Widget title;
+  final Widget subtitle;
+  final Widget? leading;
+  final bool chevron;
+  final FutureOr<void> Function() onTap;
+  const PendingActionTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.leading,
+    this.chevron = true,
+    required this.onTap,
+  });
+
+  @override
+  State<PendingActionTile> createState() => _PendingActionTileState();
+}
+
+class _PendingActionTileState extends State<PendingActionTile> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    final r = widget.onTap();
+    if (r is! Future) return;
+    setState(() => _busy = true);
+    try {
+      await r;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: widget.leading,
+    title: widget.title,
+    subtitle: widget.subtitle,
+    trailing: _busy ? const PendingSpinner() : (widget.chevron ? const Icon(Icons.chevron_right) : null),
+    onTap: _busy ? null : _run,
+  );
+}
+
 Future<void> openUrl(BuildContext c, String u) async {
   var ok = false;
   try {
@@ -23,7 +198,7 @@ Future<void> openUrl(BuildContext c, String u) async {
   if (!ok && c.mounted) toast(c, 'Не удалось открыть: $u');
 }
 
-Future<bool> confirm(BuildContext c, String title, String text, String yes) async =>
+Future<bool> confirm(BuildContext c, String title, String text, String yes, {bool danger = false}) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
@@ -31,7 +206,11 @@ Future<bool> confirm(BuildContext c, String title, String text, String yes) asyn
         content: Text(text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(yes)),
+          FilledButton(
+            style: danger ? FilledButton.styleFrom(backgroundColor: d.cs.error, foregroundColor: d.cs.onError) : null,
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(yes),
+          ),
         ],
       ),
     ) ??
@@ -58,6 +237,7 @@ class PageBody extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: padding,
       children: [
         for (final w in children)
@@ -224,7 +404,8 @@ class Bullet extends StatelessWidget {
 class Warn extends StatelessWidget {
   final List<String> items;
   final String? title;
-  const Warn(this.items, {super.key, this.title});
+  final Widget? action;
+  const Warn(this.items, {super.key, this.title, this.action});
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 14),
@@ -239,6 +420,7 @@ class Warn extends StatelessWidget {
             child: Text(title!, style: context.tt.titleSmall?.copyWith(color: context.cs.onSecondaryContainer)),
           ),
         for (final i in items) Bullet(i[0].toUpperCase() + i.substring(1), icon: Icons.warning_amber_rounded),
+        if (action != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: action),
       ],
     ),
   );
@@ -263,22 +445,30 @@ class Pick<T> extends StatelessWidget {
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onChanged;
-  const Pick({super.key, required this.options, required this.value, required this.onChanged});
+
+  /// Disables taps and dims the chips without losing the current selection.
+  final bool enabled;
+  const Pick({super.key, required this.options, required this.value, required this.onChanged, this.enabled = true});
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      for (final e in options.entries)
-        ChoiceChip(
-          label: Text(e.value),
-          selected: e.key == value,
-          onSelected: (_) {
-            tick();
-            onChanged(e.key);
-          },
-        ),
-    ],
+  Widget build(BuildContext context) => Opacity(
+    opacity: enabled ? 1 : 0.6,
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final e in options.entries)
+          ChoiceChip(
+            label: Text(e.value),
+            selected: e.key == value,
+            onSelected: enabled
+                ? (_) {
+                    tick();
+                    onChanged(e.key);
+                  }
+                : null,
+          ),
+      ],
+    ),
   );
 }
 
@@ -311,58 +501,67 @@ class Group<T> extends StatelessWidget {
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onChanged;
-  const Group({super.key, required this.options, required this.value, required this.onChanged});
+
+  /// Disables taps and shows a pending state without losing the current selection.
+  final bool enabled;
+  const Group({super.key, required this.options, required this.value, required this.onChanged, this.enabled = true});
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, e) in options.entries.indexed) ...[
-          if (i > 0) const SizedBox(width: 3),
-          Expanded(
-            child: Semantics(
-              selected: e.key == value,
-              button: true,
-              inMutuallyExclusiveGroup: true,
-              child: SpringBuilder(
-                value: e.key == value ? 1 : 0,
-                builder: (context, v, w) {
-                  final t = v.clamp(0.0, 1.0);
-                  final big = Radius.circular((10 + 15 * v).clamp(4, 28));
-                  final l = i == 0 ? const Radius.circular(25) : big;
-                  final r = i == options.length - 1 ? const Radius.circular(25) : big;
-                  return Material(
-                    color: Color.lerp(context.cs.surfaceContainerHigh, context.cs.primary, t),
-                    borderRadius: BorderRadius.horizontal(left: l, right: r),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        tick();
-                        onChanged(e.key);
-                      },
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 50),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            e.value,
-                            textAlign: TextAlign.center,
-                            style: context.tt.titleSmall?.copyWith(
-                              color: Color.lerp(context.cs.onSurface, context.cs.onPrimary, t),
+    child: Opacity(
+      opacity: enabled ? 1 : 0.6,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, e) in options.entries.indexed) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Expanded(
+              child: Semantics(
+                selected: e.key == value,
+                button: true,
+                enabled: enabled,
+                inMutuallyExclusiveGroup: true,
+                child: SpringBuilder(
+                  value: e.key == value ? 1 : 0,
+                  builder: (context, v, w) {
+                    final t = v.clamp(0.0, 1.0);
+                    final big = Radius.circular((10 + 15 * v).clamp(4, 28));
+                    final l = i == 0 ? const Radius.circular(25) : big;
+                    final r = i == options.length - 1 ? const Radius.circular(25) : big;
+                    return Material(
+                      color: Color.lerp(context.cs.surfaceContainerHigh, context.cs.primary, t),
+                      borderRadius: BorderRadius.horizontal(left: l, right: r),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: enabled
+                            ? () {
+                                tick();
+                                onChanged(e.key);
+                              }
+                            : null,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 50),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              e.value,
+                              textAlign: TextAlign.center,
+                              style: context.tt.titleSmall?.copyWith(
+                                color: Color.lerp(context.cs.onSurface, context.cs.onPrimary, t),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

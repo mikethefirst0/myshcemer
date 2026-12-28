@@ -536,7 +536,7 @@ void main() {
       );
       await open('sheets', const Scaffold(body: SizedBox()));
       final ctx = t.element(find.byType(Scaffold));
-      showPainSheet(ctx, 'knee');
+      showPainSheet(ctx, zone: 'knee');
       await settle(t);
       await shot('pain_sheet');
       scan('pain sheet');

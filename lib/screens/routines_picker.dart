@@ -45,10 +45,37 @@ class _PickerScreenState extends State<PickerScreen> {
     return l..sort((a, b) => near(a) != near(b) ? near(a) - near(b) : idx[a.id]! - idx[b.id]!);
   }
 
+  void _reset() {
+    _tc.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _q = '';
+      _region = '';
+      _ctx = '';
+      _gear = true;
+    });
+  }
+
+  Future<void> _exit() async {
+    final nav = Navigator.of(context);
+    if (_sel.isEmpty) {
+      nav.pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Выйти без добавления?',
+      'Выбранные упражнения не будут добавлены.',
+      'Выйти',
+      danger: true,
+    );
+    if (ok && mounted) nav.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = _list, x = widget.instead;
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(title: Text(x == null ? 'Упражнения' : 'Чем заменить')),
       bottomNavigationBar: x != null
           ? null
@@ -66,6 +93,7 @@ class _PickerScreenState extends State<PickerScreen> {
               child: TextField(
                 controller: _tc,
                 onChanged: (v) => setState(() => _q = v),
+                onSubmitted: (_) => FocusScope.of(context).unfocus(),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: tr('Название или мышца'),
@@ -107,8 +135,31 @@ class _PickerScreenState extends State<PickerScreen> {
           ]),
           Expanded(
             child: l.isEmpty
-                ? Center(child: Text('Ничего не нашлось. Уберите часть фильтров.', style: context.tt.bodyMedium))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Ничего не нашлось. Уберите часть фильтров.',
+                            style: context.tt.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_q.isNotEmpty || _region.isNotEmpty || _ctx.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _reset,
+                              icon: const Icon(Icons.filter_alt_off_outlined, size: 19),
+                              label: const Text('Сбросить фильтры'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
                 : ListView.builder(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: l.length,
                     itemBuilder: (_, i) => Narrow(key: ValueKey(l[i].id), child: _row(context, l[i])),
@@ -116,6 +167,13 @@ class _PickerScreenState extends State<PickerScreen> {
           ),
         ],
       ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exit();
+      },
+      child: page,
     );
   }
 
@@ -186,4 +244,3 @@ class _PickerScreenState extends State<PickerScreen> {
     );
   }
 }
-

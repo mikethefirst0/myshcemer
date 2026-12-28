@@ -4,6 +4,105 @@ import 'models.dart';
 /// Зоны дневника боли: те же, что «беречь» в профиле, без общих состояний.
 const painZones = ['neck', 'shoulder', 'wrist', 'back', 'hip', 'groin', 'knee', 'ankle', 'heel'];
 
+/// Maps content muscles to the closest diary pain zone.
+const _muscleZones = <String, String>{
+  'dnf': 'neck',
+  'scm': 'neck',
+  'neckext': 'neck',
+  'uptrap': 'neck',
+  'midtrap': 'shoulder',
+  'serratus': 'shoulder',
+  'antdelt': 'shoulder',
+  'middelt': 'shoulder',
+  'postdelt': 'shoulder',
+  'supra': 'shoulder',
+  'infra': 'shoulder',
+  'subscap': 'shoulder',
+  'pec': 'shoulder',
+  'biceps': 'shoulder',
+  'triceps': 'shoulder',
+  'brachialis': 'wrist',
+  'supin': 'wrist',
+  'pronat': 'wrist',
+  'wristext': 'wrist',
+  'wristflex': 'wrist',
+  'handint': 'wrist',
+  'lowtrap': 'back',
+  'rhomb': 'back',
+  'lats': 'back',
+  'rectus': 'back',
+  'tva': 'back',
+  'obliq': 'back',
+  'ql': 'back',
+  'erector': 'back',
+  'multif': 'back',
+  'diaph': 'back',
+  'pelvic': 'groin',
+  'addu': 'groin',
+  'gmax': 'hip',
+  'gmed': 'hip',
+  'gmin': 'hip',
+  'tfl': 'hip',
+  'iliopsoas': 'hip',
+  'piri': 'hip',
+  'quad': 'knee',
+  'vmo': 'knee',
+  'rectfem': 'knee',
+  'hambf': 'knee',
+  'hammed': 'knee',
+  'gastroc': 'heel',
+  'soleus': 'heel',
+  'tibant': 'ankle',
+  'tibpost': 'ankle',
+  'peron': 'ankle',
+  'footcore': 'ankle',
+  'toeflex': 'ankle',
+};
+
+String? painZoneForMuscles(Iterable<String> muscles) {
+  for (final m in muscles) {
+    final zone = _muscleZones[m];
+    if (zone != null) return zone;
+  }
+  return null;
+}
+
+/// Suggests a diary zone from an exercise restriction or the muscles it loads.
+String? painZoneForExercise(Exercise e) {
+  for (final zone in e.caut) {
+    if (painZones.contains(zone)) return zone;
+  }
+  return painZoneForMuscles([...e.primary, ...e.secondary]);
+}
+
+String? painZoneForTest(MuscleTest t) => painZoneForMuscles(t.muscles);
+
+/// Все зоны дневника, на которые нагружает упражнение: ограничения и мышцы.
+Set<String> painZonesForExercise(Exercise e) {
+  final out = <String>{
+    for (final z in e.caut)
+      if (painZones.contains(z)) z,
+  };
+  for (final m in [...e.primary, ...e.secondary]) {
+    final z = _muscleZones[m];
+    if (z != null) out.add(z);
+  }
+  return out;
+}
+
+/// Самая строгая действующая отметка боли среди зон упражнения.
+/// null — боли нет; stop важнее reduce.
+({String zone, PainState state})? activePainFor(Exercise e, Map<String, ZonePain> pain) {
+  ({String zone, PainState state})? reduced;
+  for (final z in painZonesForExercise(e)) {
+    final p = pain[z];
+    if (p == null || !p.active) continue;
+    if (p.state == PainState.stop) return (zone: z, state: p.state);
+    if (p.state == PainState.reduce) reduced ??= (zone: z, state: p.state);
+  }
+  return reduced;
+}
+
 /// mild: до 2, нагрузка прежняя. reduce: 3–5, доза меньше. stop: от 6 или боль растёт.
 enum PainState { none, mild, reduce, stop }
 

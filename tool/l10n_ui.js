@@ -1,6 +1,6 @@
 // Словарь интерфейса. tool/en/ui.tsv: «русский шаблон <TAB> английский», \n записан как \\n.
 //   node tool/l10n_ui.js merge a.txt b.txt  -> добавляет в ui.tsv строки вида «номер <TAB> английский» по build/l10n/ui.json
-//   node tool/l10n_ui.js                    -> lib/l10n_en.dart; печатает строки кода, которых в словаре нет
+//   node tool/l10n_ui.js                    -> lib/l10n_en.dart (LF); печатает строки, которых в словаре нет; код 1, если они есть
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const tsv = 'tool/en/ui.tsv';
@@ -54,7 +54,8 @@ if (process.argv[2] === 'merge') {
     'const enPlural = <String, (String, String)>{\n' +
     plural.map(([a, b, c]) => `  ${q(a)}: (${q(b)}, ${q(c)}),\n`).join('') +
     '};\n';
-  fs.writeFileSync('lib/l10n_en.dart', out.replace(/\n/g, '\r\n'));
+  fs.writeFileSync('lib/l10n_en.dart', out);
   console.log('entries', rows.length, 'unused', map.size - rows.length, 'missing', missing.length);
   for (const m of missing) console.log('  ' + esc(m));
+  if (missing.length) process.exitCode = 1;
 }

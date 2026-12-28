@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -88,9 +89,37 @@ class HostActivity : FlutterActivity() {
                     }
                     else -> result.success(false)
                 }
+                "notify" -> result.success(
+                    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+                )
+                "notifyOpen" -> result.success(openNotify())
+                "updateInstall" -> {
+                    val url = call.arguments as? String
+                    if (url == null) {
+                        result.success("failed")
+                    } else {
+                        Updater.download(this, url) { status ->
+                            if (status == "downloaded") {
+                                result.success(Updater.install(this))
+                            } else {
+                                result.success(status)
+                            }
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun openNotify(): Boolean = try {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
+        true
+    } catch (e: Exception) {
+        false
     }
 
     private fun setLang(tag: String) = try {
@@ -159,6 +188,12 @@ class HostActivity : FlutterActivity() {
     override fun onDestroy() {
         Voice.release()
         super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // После разрешения «установка из неизвестных источников» продолжаем установку.
+        if (Updater.hasPending() && packageManager.canRequestPackageInstalls()) Updater.install(this)
     }
 
     override fun onStop() {

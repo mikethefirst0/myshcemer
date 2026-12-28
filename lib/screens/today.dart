@@ -5,6 +5,8 @@ import '../ui.dart';
 import '../data/content.dart';
 import '../host.dart';
 import '../palette.dart';
+import '../logic/active.dart';
+import '../logic/backup.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/runload.dart';
@@ -12,6 +14,8 @@ import '../logic/store.dart';
 import '../widgets/anim_view.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/safety.dart';
+import '../widgets/update.dart';
 import 'exercise.dart';
 import 'pain.dart';
 import 'player.dart';
@@ -43,8 +47,13 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Store.I;
     final items = s.todaySession;
+    final canStart = items.isNotEmpty && !s.redFlags;
+    final unfinished = s.active;
+    // Пока прерванное занятие можно продолжить, главная кнопка экрана принадлежит ему.
+    final resumable = unfinished != null && unfinished.resumable(DateTime.now());
     final weak = s.planner.weak;
     final ph = phaseOf(s.week);
+    final backup = s.backupAt(DateTime.now());
     final sec = items.fold(0, (a, i) => a + i.seconds);
     final kcal = items.fold(0.0, (a, i) => a + i.kcal(s.profile.weight));
     return StagePage(
@@ -57,27 +66,61 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(width: 6),
       ],
-      stage: _Hero(
-        items: items,
-        title: s.doneToday ? 'Следующая тренировка' : 'Тренировка дня',
-        sub: 'Неделя ${s.week}. ${ph.name}',
-        meta: [
-          Meta(Icons.schedule, '${(sec / 60).round()} мин'),
-          Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
-          Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
+      stage: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (unfinished != null) _Unfinished(unfinished, resumable),
+          _Hero(
+            items: items,
+            title: s.doneToday ? 'Следующая тренировка' : 'Тренировка дня',
+            sub: 'Неделя ${s.week}. ${ph.name}',
+            meta: [
+              Meta(Icons.schedule, '${(sec / 60).round()} мин'),
+              Meta(Icons.local_fire_department_outlined, kcalRange(kcal)),
+              Meta(Icons.fitness_center, plural(items.length, 'упражнение', 'упражнения', 'упражнений')),
+            ],
+            button: s.doneToday
+                ? OutlinedButton(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    child: const Text('Сделать ещё одну'),
+                  )
+                : resumable
+                ? OutlinedButton.icon(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Начать тренировку'),
+                  )
+                : FilledButton.icon(
+                    onPressed: canStart ? () => _start(context, items) : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Начать тренировку'),
+                  ),
+          ),
         ],
-        button: s.doneToday
-            ? OutlinedButton(onPressed: () => _start(context, items), child: const Text('Сделать ещё одну'))
-            : FilledButton.icon(
-                onPressed: () => _start(context, items),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Начать тренировку'),
-              ),
       ),
       children: [
         if (s.saveFailed)
-          const Warn(['Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.']),
+          const Warn([
+            'Данные не сохраняются: хранилище недоступно. После закрытия результаты пропадут.',
+          ], action: Align(alignment: Alignment.centerLeft, child: _RetrySaveButton())),
+        if (s.health && s.healthFailed)
+          Warn(
+            const ['Не удалось обновить Health Connect. Проверьте разрешение.'],
+            action: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => openHealth(context),
+                icon: const Icon(Icons.open_in_new_rounded, size: 19),
+                label: const Text('Открыть Health Connect'),
+              ),
+            ),
+          ),
+        if (Host.android && s.notifyBlocked && s.hasReminders) const NotifyBlockedBanner(),
+        if (s.redFlags) const SafetyBanner(),
+        const UpdateBanner(),
         if (s.seen != appVersion) const _News(),
+        // Карточку новинок и напоминание о копии не показываем одной стопкой.
+        if (s.seen == appVersion && backup.due) _BackupReminder(backup),
         if (s.lastScreening != null) _WeekStrip(s),
         if (s.doneToday)
           Padding(
@@ -92,12 +135,14 @@ class TodayScreen extends StatelessWidget {
             context,
             'Проверьте мышцы',
             'После тестов план учтёт ваши слабые места. Пока он общий. Короткая проверка охватывает основные зоны, полная добавляет мелкие мышцы и разницу сторон.',
+            primary: !resumable,
           )
         else if (s.retestDue)
           _call(
             context,
             'Пора проверить прогресс',
             'С прошлой проверки прошло четыре недели. План перестроится по новым результатам.',
+            primary: !resumable,
           ),
         if (s.lastScreening == null) _WeekStrip(s),
         const RoutinesSection(),
@@ -113,11 +158,8 @@ class TodayScreen extends StatelessWidget {
           child: Column(
             children: [
               if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.',
-                  ),
+                const _EmptyPlan(
+                  'По вашим ограничениям подходящих упражнений не нашлось. Измените инвентарь или зоны в настройках.',
                 ),
               for (final i in items) PlanRow(i),
             ],
@@ -176,7 +218,7 @@ class TodayScreen extends StatelessWidget {
     );
   }
 
-  Widget _call(BuildContext context, String title, String text) => AppCard(
+  Widget _call(BuildContext context, String title, String text, {required bool primary}) => AppCard(
     color: context.cs.primaryContainer,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,7 +227,7 @@ class TodayScreen extends StatelessWidget {
         const SizedBox(height: 6),
         Text(text, style: context.tt.bodyMedium),
         const SizedBox(height: 14),
-        const CheckButtons(),
+        CheckButtons(primary: primary),
       ],
     ),
   );
@@ -197,8 +239,10 @@ class TodayScreen extends StatelessWidget {
         : 'За эту неделю $w мин. Ориентир ВОЗ: от 150';
   }
 
-  static void _start(BuildContext c, List<PlanItem> items) =>
-      go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program'));
+  static void _start(BuildContext c, List<PlanItem> items) {
+    if (items.isEmpty) return;
+    startGuarded(c, () => go(c, Player(items: items, title: 'Тренировка, неделя ${Store.I.week}', kind: 'program')));
+  }
 }
 
 const whatsNew = [
@@ -232,6 +276,178 @@ class _News extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Напоминание сохранить копию данных: файл — единственная защита истории после отключения
+/// автокопии Android. Кнопка контурная: главное действие экрана остаётся у тренировки.
+class _BackupReminder extends StatefulWidget {
+  final Backup b;
+  const _BackupReminder(this.b);
+
+  @override
+  State<_BackupReminder> createState() => _BackupReminderState();
+}
+
+class _BackupReminderState extends State<_BackupReminder> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await saveBackup(context);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Backup get b => widget.b;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    color: context.cs.secondaryContainer,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text('Сохраните копию данных', style: context.tt.titleLarge)),
+        const SizedBox(height: 8),
+        Text(_body, style: context.tt.bodyMedium),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _save,
+          icon: _busy ? const PendingSpinner() : const Icon(Icons.save_alt),
+          label: const Text('Сохранить копию'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => _later(context),
+          child: const Text('Позже'),
+        ),
+      ],
+    ),
+  );
+
+  String get _body => b.copied == null
+      ? 'Копии ещё нет. Файл защитит тренировки, тесты и дневник боли, если телефон потеряется или приложение удалят.'
+      : tr('Последняя копия от {0}. Новых записей после неё: {1}.')
+            .replaceAll('{0}', ruDate(b.copied!))
+            .replaceAll('{1}', '${b.fresh}');
+
+  void _later(BuildContext c) {
+    final prev = Store.I.copyLater;
+    Store.I.postponeCopy();
+    undo(c, 'Напомним через две недели', () {
+      Store.I.copyLater = prev;
+      Store.I.changed();
+    });
+  }
+}
+
+/// Повторная попытка сохранить данные, когда хранилище снова доступно.
+class _RetrySaveButton extends StatefulWidget {
+  const _RetrySaveButton();
+
+  @override
+  State<_RetrySaveButton> createState() => _RetrySaveButtonState();
+}
+
+class _RetrySaveButtonState extends State<_RetrySaveButton> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final ok = await Store.I.retrySave();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Данные снова сохраняются' : 'Сохранить не удалось. Хранилище всё ещё недоступно.'),
+        ),
+      );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+    onPressed: _busy ? null : _retry,
+    icon: _busy ? const PendingSpinner() : const Icon(Icons.refresh_rounded, size: 19),
+    label: const Text('Повторить'),
+  );
+}
+
+/// Прерванная тренировка: продолжить, записать сделанное или убрать.
+class _Unfinished extends StatelessWidget {
+  final ActiveWorkout a;
+  final bool resumable;
+  const _Unfinished(this.a, this.resumable);
+
+  @override
+  Widget build(BuildContext context) {
+    final record = a.done.isNotEmpty;
+    final label = Text(record ? 'Записать сделанное' : 'Убрать');
+    void second() => record ? _record(context) : _drop(context);
+    return Narrow(
+      max: 820,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: AppCard(
+          color: context.cs.surfaceContainerHigh,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(header: true, child: Text('Незаконченная тренировка', style: context.tt.titleLarge)),
+              const SizedBox(height: 8),
+              Text(Store.I.routineOf(a)?.name ?? a.title, style: context.tt.titleMedium),
+              Text('Сделано ${a.done.length} из ${a.items.length}', style: context.tt.bodyMedium),
+              const SizedBox(height: 16),
+              if (resumable) ...[
+                FilledButton.icon(
+                  onPressed: () => _resume(context),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Продолжить'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: second,
+                  child: label,
+                ),
+              ] else
+                OutlinedButton(onPressed: second, child: label),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _resume(BuildContext c) {
+    // Экран мог простоять открытым дольше срока продолжения: тогда только перерисовываем.
+    if (!a.resumable(DateTime.now())) {
+      Store.I.changed();
+      return;
+    }
+    startGuarded(c, () => go(c, Player.resume(a)));
+  }
+
+  void _record(BuildContext c) {
+    final notes = Store.I.finishActive();
+    toast(c, ['Тренировка записана', ...notes].join('\n'));
+  }
+
+  void _drop(BuildContext c) {
+    Store.I.dropActive(a.started);
+    undo(c, 'Убрано', () {
+      if (Store.I.active != null) return;
+      Store.I
+        ..keepActive(a)
+        ..changed();
+    });
+  }
 }
 
 /// Сцена дня: упражнения тренировки листаются пальцем.
@@ -328,9 +544,8 @@ class _HeroState extends State<_Hero> {
                 ],
               ),
             ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 18), child: widget.button),
-          ] else
-            const SizedBox(height: 20),
+          ],
+          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 18), child: widget.button),
         ],
       ),
     );
@@ -463,7 +678,9 @@ class _QuickTile extends StatelessWidget {
 
 /// Две проверки на выбор: короткая и полная.
 class CheckButtons extends StatelessWidget {
-  const CheckButtons({super.key});
+  /// Короткая проверка выделяется как главное действие, если на экране нет другого.
+  final bool primary;
+  const CheckButtons({super.key, this.primary = true});
   @override
   Widget build(BuildContext context) {
     final q = quickQueue();
@@ -476,21 +693,47 @@ class CheckButtons extends StatelessWidget {
         ],
       ),
     );
+    final blocked = Store.I.redFlags;
     return Row(
       children: [
         Expanded(
-          child: FilledButton(
-            onPressed: () => go(context, const TestRun(expressQueue)),
+          child: (primary ? FilledButton.new : OutlinedButton.new)(
+            onPressed: blocked ? null : () => startGuarded(context, () => go(context, const TestRun(expressQueue))),
             child: label('Короткая', minutesOf(expressQueue)),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: OutlinedButton(onPressed: () => go(context, TestRun(q)), child: label('Полная', minutesOf(q))),
+          child: OutlinedButton(
+            onPressed: blocked ? null : () => startGuarded(context, () => go(context, TestRun(q))),
+            child: label('Полная', minutesOf(q)),
+          ),
         ),
       ],
     );
   }
+}
+
+class _EmptyPlan extends StatelessWidget {
+  final String text;
+  const _EmptyPlan(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: () => openGearSettings(context),
+          icon: const Icon(Icons.tune),
+          label: const Text('Открыть настройки'),
+        ),
+      ],
+    ),
+  );
 }
 
 class PlanRow extends StatelessWidget {
@@ -553,7 +796,9 @@ class _QuickScreenState extends State<QuickScreen> {
           'В напоминаниях сейчас ${Store.I.breaks.every} мин.';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Store.I, builder: (context, _) => _body(context));
+
+  Widget _body(BuildContext context) {
     final items = Store.I.planner.quick(widget.ctx, _m, _seed);
     return StagePage(
       title: widget.name,
@@ -577,7 +822,8 @@ class _QuickScreenState extends State<QuickScreen> {
           ? null
           : BottomPanel(
               child: FilledButton.icon(
-                onPressed: () => go(context, Player(items: items, title: widget.name, kind: 'quick')),
+                onPressed: () =>
+                    startGuarded(context, () => go(context, Player(items: items, title: widget.name, kind: 'quick'))),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Начать'),
               ),
@@ -610,8 +856,7 @@ class _QuickScreenState extends State<QuickScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
-              if (items.isEmpty)
-                const Padding(padding: EdgeInsets.all(16), child: Text('По вашим ограничениям ничего не нашлось.')),
+              if (items.isEmpty) const _EmptyPlan('По вашим ограничениям ничего не нашлось.'),
               for (final i in items) PlanRow(i),
             ],
           ),
@@ -724,11 +969,10 @@ void showWalkSheet(BuildContext context, {bool run = false}) {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () {
-                      Store.I.addWorkout(
-                        Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, [], km: own ?? 0),
-                      );
+                      final w = Workout(DateTime.now(), kind, 'walk', min.round() * 60, kcal, [], km: own ?? 0);
+                      Store.I.addWorkout(w);
                       Navigator.pop(c);
-                      toast(context, 'Записано');
+                      undo(context, 'Записано', () => Store.I.deleteWorkout(w));
                     },
                     child: const Text('Записать'),
                   ),

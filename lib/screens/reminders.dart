@@ -7,10 +7,38 @@ import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'routines.dart';
 
+/// Opens system notification settings and explains when the system refused.
+Future<void> openNotifySettings(BuildContext c) async {
+  if (!await Host.openNotify() && c.mounted) toast(c, 'Открыть настройки уведомлений не удалось');
+}
+
+/// Warning shown on Today and Reminders when notification permission is off but reminders are set.
+class NotifyBlockedBanner extends StatelessWidget {
+  const NotifyBlockedBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) => Warn(
+    const ['Разрешение на уведомления отключено. Напоминания не придут, пока вы его не включите.'],
+    action: Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        onPressed: () => openNotifySettings(context),
+        icon: const Icon(Icons.open_in_new_rounded, size: 19),
+        label: const Text('Открыть настройки уведомлений'),
+      ),
+    ),
+  );
+}
+
 /// Перерывы от сидения, повторная проверка и сводка напоминаний своих комплексов.
-class RemindersScreen extends StatelessWidget {
+class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
 
+  @override
+  State<RemindersScreen> createState() => _RemindersState();
+}
+
+class _RemindersState extends State<RemindersScreen> with WidgetsBindingObserver {
   static const _sources = [
     (
       'Перерывы и дискомфорт у офисных работников',
@@ -29,8 +57,29 @@ class RemindersScreen extends StatelessWidget {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Store.I.recheckNotify();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) Store.I.recheckNotify();
+  }
+
   Future<bool> _allowed(BuildContext context) async {
     final ok = await Host.askNotify();
+    Store.I.notifyResult(ok);
     if (!ok && context.mounted) toast(context, 'Уведомления запрещены. Разрешите их в настройках телефона.');
     return ok;
   }
@@ -66,12 +115,13 @@ class RemindersScreen extends StatelessWidget {
         return PageBody(
           max: 620,
           children: [
+            if (Host.android && s.notifyBlocked && s.hasReminders) const NotifyBlockedBanner(),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SwitchListTile(
+                  PendingSwitchTile(
                     title: Text('Перерывы от сидения', style: context.tt.titleSmall),
                     subtitle: Text(
                       !b.on
@@ -120,6 +170,58 @@ class RemindersScreen extends StatelessWidget {
               'После записанной тренировки или прогулки ближайший перерыв пропускается.',
               style: context.tt.bodySmall,
             ),
+            const H('Тренировка дня'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PendingSwitchTile(
+                    title: Text('Напоминать о тренировке дня', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      !s.planRemind
+                          ? 'Каждый день в выбранное время'
+                          : s.redFlags
+                          ? 'Напоминания на паузе: отмечены красные флаги'
+                          : s.doneToday
+                          ? 'Сегодня уже сделано. Следующее напоминание завтра в ${clock(s.planTime)}'
+                          : s.todaySession.isEmpty
+                          ? 'Сегодня упражнений нет — проверьте ограничения'
+                          : 'Каждый день в ${clock(s.planTime)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    value: s.planRemind,
+                    onChanged: (v) async {
+                      if (v && !await _allowed(context)) return;
+                      set(() => s.planRemind = v);
+                    },
+                  ),
+                  if (s.planRemind)
+                    ListTile(
+                      title: Text('Время напоминания', style: context.tt.titleSmall),
+                      trailing: Text(clock(s.planTime), style: context.tt.titleMedium),
+                      onTap: () async {
+                        final m = await pickClock(context, s.planTime, 'Время напоминания');
+                        if (m == null) return;
+                        set(() => s.planTime = m);
+                      },
+                    ),
+                ],
+              ),
+            ),
+            Text(
+              'Напоминание не придёт, если тренировка дня уже сделана, включены красные флаги или на сегодня '
+              'нет упражнений по ограничениям. Пока есть незаконченная тренировка, напоминает она. Нажатие '
+              'откроет вкладку «Сегодня».',
+              style: context.tt.bodyMedium,
+            ),
+            const H('Незаконченная тренировка'),
+            Text(
+              'Если уйти из приложения посреди занятия, через 30 минут придёт напоминание продолжить — '
+              'пока занятие можно возобновить (6 часов после последней отметки). С 22:00 до 8:00 напоминание '
+              'ждёт утра. Нажатие на него сразу откроет тренировку с того же места.',
+              style: context.tt.bodyMedium,
+            ),
             const H('Что известно'),
             const Bullet(
               'Активные перерывы со сменой позы уменьшали дискомфорт у офисных работников, '
@@ -150,22 +252,44 @@ class RemindersScreen extends StatelessWidget {
             const H('Проверка мышц'),
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: SwitchListTile(
-                title: Text('Напомнить о повторной проверке', style: context.tt.titleSmall),
-                subtitle: Text(
-                  rd == null
-                      ? 'Через четыре недели после проверки, в 10:00'
-                      : s.retestDue
-                      ? 'Срок уже подошёл: проверка ждёт на экране «Сегодня»'
-                      : '${ruDate(rd)} в 10:00',
-                  style: context.tt.bodySmall,
-                ),
-                value: s.retest,
-                onChanged: (v) async {
-                  if (v && !await _allowed(context)) return;
-                  set(() => s.retest = v);
-                },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PendingSwitchTile(
+                    title: Text('Напомнить о повторной проверке', style: context.tt.titleSmall),
+                    subtitle: Text(
+                      rd == null
+                          ? 'Через четыре недели после проверки, в ${clock(s.retestTime)}'
+                          : s.retestDue
+                          ? s.retest
+                                ? 'Срок уже подошёл: напоминание каждый день в ${clock(s.retestTime)}'
+                                : 'Срок уже подошёл: проверка ждёт на экране «Сегодня»'
+                          : '${ruDate(rd)} в ${clock(s.retestTime)}',
+                      style: context.tt.bodySmall,
+                    ),
+                    value: s.retest,
+                    onChanged: (v) async {
+                      if (v && !await _allowed(context)) return;
+                      set(() => s.retest = v);
+                    },
+                  ),
+                  if (s.retest)
+                    ListTile(
+                      title: Text('Время напоминания о проверке', style: context.tt.titleSmall),
+                      trailing: Text(clock(s.retestTime), style: context.tt.titleMedium),
+                      onTap: () async {
+                        final m = await pickClock(context, s.retestTime, 'Время напоминания о проверке');
+                        if (m == null) return;
+                        set(() => s.retestTime = m);
+                      },
+                    ),
+                ],
               ),
+            ),
+            Text(
+              'Если проверка не пройдена вовремя, напоминание повторяется каждый день в выбранное время. '
+              'После новой короткой проверки оно переносится ещё на четыре недели вперёд.',
+              style: context.tt.bodyMedium,
             ),
             const H('Свои комплексы'),
             if (own.isEmpty)

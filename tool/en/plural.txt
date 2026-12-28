@@ -12,3 +12,4 @@
 день|day|days
 группа|group|groups
 подхода|set|sets
+ступень|step|steps

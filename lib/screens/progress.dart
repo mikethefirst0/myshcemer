@@ -6,6 +6,7 @@ import '../ui.dart';
 
 import '../palette.dart';
 import '../data/content.dart';
+import '../logic/dynamics.dart';
 import '../logic/models.dart';
 import '../logic/planner.dart';
 import '../logic/runload.dart';
@@ -13,8 +14,11 @@ import '../logic/scoring.dart';
 import '../logic/store.dart';
 import '../widgets/chart.dart';
 import '../widgets/common.dart';
+import '../widgets/dynamics.dart';
+import '../widgets/safety.dart';
 import 'exercise.dart';
 import 'pain.dart';
+import 'shell.dart';
 import 'test_run.dart';
 import 'today.dart';
 
@@ -79,11 +83,32 @@ class ProgressScreen extends StatelessWidget {
         ),
       ),
       children: [
+        if (s.redFlags) const SafetyBanner(),
         if (s.workouts.isEmpty && s.tests.isEmpty)
           AppCard(
-            child: Text(
-              'Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.',
-              style: context.tt.bodyLarge,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.redFlags
+                      ? 'Здесь появятся тренировки и результаты тестов.'
+                      : 'Здесь появятся тренировки и результаты тестов. Начните с проверки мышц или первой тренировки.',
+                  style: context.tt.bodyLarge,
+                ),
+                if (!s.redFlags) ...[
+                  const SizedBox(height: 14),
+                  const CheckButtons(),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Shell.of(context).tab(0),
+                      icon: const Icon(Icons.today_outlined, size: 19),
+                      label: const Text('К тренировке на сегодня'),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         const H('Последние шесть недель'),
@@ -149,8 +174,12 @@ class ProgressScreen extends StatelessWidget {
       tooltip: tr('Удалить'),
       icon: const Icon(Icons.delete_outline),
       onPressed: () async {
-        if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить')) {
+        if (await confirm(context, 'Удалить запись?', '${w.title}, ${ruDate(w.date)}', 'Удалить', danger: true)) {
+          final at = Store.I.workouts.indexOf(w);
           Store.I.deleteWorkout(w);
+          if (context.mounted) {
+            undo(context, 'Запись удалена', () => Store.I.restoreWorkout(w, at));
+          }
         }
       },
     ),
@@ -338,6 +367,8 @@ class _TestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = [...all]..sort((a, b) => a.date.compareTo(b.date));
     final last = r.last;
+    final d = compareResults(t, last, previousResult(r, last));
+    final note = dynamicsText(t, d);
     double? low(TestResult x) {
       final v = [x.l, x.r].whereType<double>();
       return x.pain || v.isEmpty ? null : v.reduce(math.min);
@@ -348,7 +379,7 @@ class _TestCard extends StatelessWidget {
         if (low(x) != null) scoreValue(t, low(x)!, Store.I.profile),
     ];
     return AppCard(
-      onTap: () => go(context, TestRun([t.id])),
+      onTap: () => startGuarded(context, () => go(context, TestRun([t.id]))),
       child: Row(
         children: [
           Expanded(
@@ -369,6 +400,8 @@ class _TestCard extends StatelessWidget {
                   '${ruDate(last.date)}${r.length > 1 ? ', ${plural(r.length, 'замер', 'замера', 'замеров')}' : ''}',
                   style: context.tt.bodySmall,
                 ),
+                if (d != null && note != null)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: DynamicsNote(d, note)),
               ],
             ),
           ),
@@ -376,6 +409,25 @@ class _TestCard extends StatelessWidget {
             const SizedBox(width: 12),
             CustomPaint(size: const Size(96, 44), painter: _Spark(pts, context.cs.primary, context.cs.outlineVariant)),
           ],
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: tr('Удалить результат'),
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () async {
+              final ok = await confirm(
+                context,
+                'Удалить результат теста?',
+                '${t.name}, ${ruDate(last.date)}. План пересчитается по оставшимся замерам.',
+                'Удалить',
+                danger: true,
+              );
+              if (!ok || !context.mounted) return;
+              final at = Store.I.tests.indexOf(last);
+              if (at < 0) return;
+              Store.I.deleteTest(last);
+              undo(context, 'Результат удалён', () => Store.I.restoreTest(last, at));
+            },
+          ),
         ],
       ),
     );
